@@ -106,4 +106,24 @@
     <string name="role_assistant">Агент</string>
     <string name="role_tool">Инструмент</string>
     <string name="chat_tool_calls">Вызов инструментов: %1$s</string>
+
+    <string name="copy">Копировать</string>
+    <string name="cd_close">Закрыть</string>
+    <string name="reasoning_title">Размышления</string>
+    <string name="tool_state_running">идёт</string>
+    <string name="tool_state_done">готово</string>
+    <string name="tool_state_error">ошибка</string>
+    <string name="tool_state_interrupted">прервано</string>
+    <string name="tool_arguments_label">Аргументы</string>
+    <string name="tool_output_label">Вывод</string>
+    <string name="show_all">Показать всё</string>
+    <string name="plan_summary">План: %1$d из %2$d</string>
+    <string name="approve">Разрешить</string>
+    <string name="deny">Отклонить</string>
+    <string name="approval_request_title">Подтвердите действие: %1$s</string>
+    <string name="input_placeholder">Сообщение…</string>
+    <string name="running_in_other_chat">В другом чате уже идёт запуск агента</string>
+    <string name="scroll_down">Вниз</string>
+    <string name="token_line">вход %1$d · выход %2$d</string>
+    <string name="token_line_cache">вход %1$d · выход %2$d · кэш %3$d%%</string>
 </resources>

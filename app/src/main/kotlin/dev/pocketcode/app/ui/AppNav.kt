@@ -27,7 +27,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import dev.pocketcode.app.AppContainer
-import dev.pocketcode.app.ui.chat.ChatPreviewViewModel
+import dev.pocketcode.app.ui.chat.ChatViewModel
 import dev.pocketcode.app.ui.chat.ChatScreen
 import dev.pocketcode.app.ui.folder.FolderPickerScreen
 import dev.pocketcode.app.ui.folder.FolderPickerViewModel
@@ -222,9 +222,9 @@ fun AppNav(container: AppContainer) {
             arguments = listOf(navArgument("sessionId") { type = NavType.StringType }),
         ) { backStackEntry ->
             val sessionId = Uri.decode(backStackEntry.arguments?.getString("sessionId").orEmpty())
-            val viewModel: ChatPreviewViewModel = viewModel(
+            val viewModel: ChatViewModel = viewModel(
                 factory = viewModelFactory {
-                    ChatPreviewViewModel(sessionId, container.chatRepository)
+                    ChatViewModel(sessionId, container.chatRepository, container.agentRunner)
                 },
             )
             ChatScreen(viewModel = viewModel, onBack = { navController.popBackStack() })

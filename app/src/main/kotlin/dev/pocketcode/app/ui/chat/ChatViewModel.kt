@@ -1,0 +1,196 @@
+package dev.pocketcode.app.ui.chat
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dev.pocketcode.app.data.ChatRepository
+import dev.pocketcode.app.data.db.SessionEntity
+import dev.pocketcode.core.agent.AgentRunner
+import dev.pocketcode.core.agent.RunState
+import dev.pocketcode.core.model.ChatMessage
+import dev.pocketcode.core.model.Role
+import dev.pocketcode.core.model.ToolCall
+import dev.pocketcode.core.tools.TodoItem
+import java.io.File
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.sample
+import kotlinx.coroutines.flow.stateIn
+
+sealed interface ChatAction {
+    data class Send(val text: String) : ChatAction
+    data object Stop : ChatAction
+    data class Approve(val callId: String) : ChatAction
+    data class Deny(val callId: String) : ChatAction
+    data object DismissError : ChatAction
+}
+
+data class ToolRun(
+    val call: ToolCall,
+    val result: ChatMessage?,
+    val running: Boolean,
+)
+
+sealed interface ChatItem {
+    val key: String
+
+    data class Message(override val key: String, val message: ChatMessage) : ChatItem
+    data class ToolRunItem(override val key: String, val run: ToolRun) : ChatItem
+}
+
+data class ChatUiState(
+    val sessionId: String = "",
+    val title: String = "",
+    val folderName: String = "",
+    val promptTokens: Long = 0,
+    val completionTokens: Long = 0,
+    val cachedTokens: Long = 0,
+    val items: List<ChatItem> = emptyList(),
+    val todos: List<TodoItem> = emptyList(),
+    val liveText: String = "",
+    val liveReasoning: String = "",
+    val running: Boolean = false,
+    val runningInOtherSession: Boolean = false,
+    val pendingApproval: ToolCall? = null,
+    val notice: String? = null,
+    val error: String? = null,
+) {
+    val cachePercent: Int?
+        get() {
+            if (promptTokens <= 0 || cachedTokens <= 0) return null
+            val percent = ((cachedTokens * 100 + promptTokens / 2) / promptTokens).toInt()
+            return percent.takeIf { it > 0 }
+        }
+}
+
+@OptIn(FlowPreview::class)
+class ChatViewModel(
+    private val sessionId: String,
+    private val chatRepository: ChatRepository,
+    private val agentRunner: AgentRunner,
+) : ViewModel() {
+
+    private val liveFlow = agentRunner.state
+        .map { state ->
+            if (state.sessionId == sessionId) state.liveText to state.liveReasoning else "" to ""
+        }
+        .sample(60)
+
+    val uiState: StateFlow<ChatUiState> = combine(
+        chatRepository.observeMessages(sessionId),
+        chatRepository.observeSession(sessionId),
+        agentRunner.state,
+        liveFlow,
+        agentRunner.todos(sessionId),
+    ) { messages, session, runnerState, live, todos ->
+        buildUiState(messages, session, runnerState, live.first, live.second, todos)
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.Eagerly,
+        ChatUiState(sessionId = sessionId),
+    )
+
+    private fun buildUiState(
+        messages: List<ChatMessage>,
+        session: SessionEntity?,
+        runnerState: RunState,
+        sampledLiveText: String,
+        sampledLiveReasoning: String,
+        todos: List<TodoItem>,
+    ): ChatUiState {
+        val own = runnerState.sessionId == sessionId
+        val resultByCall = messages
+            .filter { it.role == Role.TOOL && it.toolCallId != null }
+            .associateBy { it.toolCallId!! }
+        val allCallIds = messages
+            .filter { it.role == Role.ASSISTANT }
+            .flatMap { it.toolCalls }
+            .map { it.id }
+            .toSet()
+        val activeIds = if (own) {
+            runnerState.activeTools.map { it.id }.toSet() +
+                setOfNotNull(runnerState.pendingApproval?.id)
+        } else {
+            emptySet()
+        }
+
+        val items = mutableListOf<ChatItem>()
+        val seenCallIds = mutableSetOf<String>()
+        for (message in messages) {
+            when (message.role) {
+                Role.USER -> items.add(ChatItem.Message(message.id, message))
+                Role.ASSISTANT -> {
+                    if (message.content.isNotEmpty() || !message.reasoning.isNullOrEmpty()) {
+                        items.add(ChatItem.Message(message.id, message))
+                    }
+                    for (call in message.toolCalls) {
+                        seenCallIds.add(call.id)
+                        val result = resultByCall[call.id]
+                        val running = result == null && own &&
+                            (call.id in activeIds || runnerState.running)
+                        items.add(
+                            ChatItem.ToolRunItem(
+                                key = "tool_${call.id}",
+                                run = ToolRun(call = call, result = result, running = running),
+                            ),
+                        )
+                    }
+                }
+                Role.TOOL -> {
+                    if (message.toolCallId == null || message.toolCallId !in allCallIds) {
+                        items.add(ChatItem.Message(message.id, message))
+                    }
+                }
+                Role.SYSTEM -> Unit
+            }
+        }
+        if (own) {
+            for (call in runnerState.activeTools) {
+                if (call.id !in seenCallIds) {
+                    seenCallIds.add(call.id)
+                    items.add(
+                        ChatItem.ToolRunItem(
+                            key = "tool_${call.id}",
+                            run = ToolRun(call = call, result = resultByCall[call.id], running = true),
+                        ),
+                    )
+                }
+            }
+        }
+
+        val liveText = if (own) sampledLiveText else ""
+        val liveReasoning = if (own) sampledLiveReasoning else ""
+        return ChatUiState(
+            sessionId = sessionId,
+            title = session?.title.orEmpty(),
+            folderName = session?.workspacePath?.let { File(it).name.ifBlank { it } }.orEmpty(),
+            promptTokens = session?.promptTokens ?: 0,
+            completionTokens = session?.completionTokens ?: 0,
+            cachedTokens = session?.cachedTokens ?: 0,
+            items = items,
+            todos = todos,
+            liveText = liveText,
+            liveReasoning = liveReasoning,
+            running = own && runnerState.running,
+            runningInOtherSession = runnerState.running && !own,
+            pendingApproval = if (own) runnerState.pendingApproval else null,
+            notice = if (own) runnerState.notice else null,
+            error = if (own) runnerState.error else null,
+        )
+    }
+
+    fun onAction(action: ChatAction) {
+        when (action) {
+            is ChatAction.Send -> {
+                val text = action.text.trim()
+                if (text.isNotEmpty()) agentRunner.start(sessionId, text)
+            }
+            ChatAction.Stop -> agentRunner.cancel()
+            is ChatAction.Approve -> agentRunner.resolveApproval(action.callId, true)
+            is ChatAction.Deny -> agentRunner.resolveApproval(action.callId, false)
+            ChatAction.DismissError -> agentRunner.clearError()
+        }
+    }
+}
