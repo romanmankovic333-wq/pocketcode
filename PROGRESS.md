@@ -3,7 +3,7 @@
 | Этап | Статус | Коммит | Заметки |
 |---|---|---|---|
 | 1. Инструменты Termux и пустой APK | готово | a70d3a4 | setup OK; :core:test CHECK OK; :app:assembleDebug CHECK OK; APK 37M установлен; пользователь подтвердил экран «PocketCode готов». Для termux-open включён allow-external-apps в ~/.termux/termux.properties |
-| 2. Модели и стриминговый клиент | ожидает | | |
+| 2. Модели и стриминговый клиент | готово | см. git log | контракты 2.1-2.5; StreamAccumulator, OpenAiClient (OkHttp SSE); :core:test CHECK OK; grep import android пусто |
 | 3. Инструменты агента | ожидает | | |
 | 4. Цикл агента | ожидает | | |
 | 5. Room, DataStore, шифрование ключей | ожидает | | |
