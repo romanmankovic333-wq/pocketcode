@@ -2,7 +2,7 @@
 
 | Этап | Статус | Коммит | Заметки |
 |---|---|---|---|
-| 1. Инструменты Termux и пустой APK | готово | см. git log | setup OK; :core:test CHECK OK; :app:assembleDebug CHECK OK; APK 37M установлен через termux-open, ждёт подтверждения экрана |
+| 1. Инструменты Termux и пустой APK | готово | a70d3a4 | setup OK; :core:test CHECK OK; :app:assembleDebug CHECK OK; APK 37M установлен; пользователь подтвердил экран «PocketCode готов». Для termux-open включён allow-external-apps в ~/.termux/termux.properties |
 | 2. Модели и стриминговый клиент | ожидает | | |
 | 3. Инструменты агента | ожидает | | |
 | 4. Цикл агента | ожидает | | |
