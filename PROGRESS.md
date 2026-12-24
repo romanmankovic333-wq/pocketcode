@@ -6,7 +6,7 @@
 | 2. Модели и стриминговый клиент | готово | см. git log | контракты 2.1-2.5; StreamAccumulator, OpenAiClient (OkHttp SSE); :core:test CHECK OK; grep import android пусто |
 | 3. Инструменты агента | готово | см. git log | PathGuard, FileTools, SearchTools, ShellTool, TodoTool, ToolRegistry + 6 тестовых классов; :core:test CHECK OK; живых sleep 30 нет |
 | 4. Цикл агента | готово | см. git log | AgentLoop (повторы 1/2/4с, параллельные readOnly, подтверждения), HistoryOps, SystemPrompt; :core:test CHECK OK (71 тест) |
-| 5. Room, DataStore, шифрование ключей | ожидает | | |
+| 5. Room, DataStore, шифрование ключей | готово | см. git log | Entities/Daos/AppDatabase, Mappers, KeyCipher, SettingsStore, Chat/ProviderRepository, AppContainer, network_security_config, AgentRunner-контракты; :core:test :app:testDebugUnitTest :app:assembleDebug CHECK OK; schema 1.json создан |
 | 6. AgentRunner и Foreground Service | ожидает | | |
 | 7. Навигация, список чатов, настройки, выбор папки | ожидает | | |
 | 8. Экран чата и проверка всего приложения | ожидает | | |
