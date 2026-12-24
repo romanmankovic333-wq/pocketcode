@@ -4,7 +4,7 @@
 |---|---|---|---|
 | 1. Инструменты Termux и пустой APK | готово | a70d3a4 | setup OK; :core:test CHECK OK; :app:assembleDebug CHECK OK; APK 37M установлен; пользователь подтвердил экран «PocketCode готов». Для termux-open включён allow-external-apps в ~/.termux/termux.properties |
 | 2. Модели и стриминговый клиент | готово | см. git log | контракты 2.1-2.5; StreamAccumulator, OpenAiClient (OkHttp SSE); :core:test CHECK OK; grep import android пусто |
-| 3. Инструменты агента | ожидает | | |
+| 3. Инструменты агента | готово | см. git log | PathGuard, FileTools, SearchTools, ShellTool, TodoTool, ToolRegistry + 6 тестовых классов; :core:test CHECK OK; живых sleep 30 нет |
 | 4. Цикл агента | ожидает | | |
 | 5. Room, DataStore, шифрование ключей | ожидает | | |
 | 6. AgentRunner и Foreground Service | ожидает | | |
