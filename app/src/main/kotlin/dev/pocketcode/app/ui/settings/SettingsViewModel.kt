@@ -1,0 +1,115 @@
+package dev.pocketcode.app.ui.settings
+
+import android.content.Context
+import android.os.Build
+import android.os.PowerManager
+import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dev.pocketcode.app.data.ProviderRepository
+import dev.pocketcode.app.data.settings.SettingsStore
+import dev.pocketcode.app.ui.hasFileAccess
+import dev.pocketcode.core.model.ApprovalMode
+import dev.pocketcode.core.model.ProviderConfig
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+data class SettingsUiState(
+    val providers: List<ProviderConfig> = emptyList(),
+    val activeProviderId: String? = null,
+    val approvalMode: ApprovalMode = ApprovalMode.ASK,
+    val maxSteps: Int = 50,
+    val hasFileAccess: Boolean = false,
+    val notificationsEnabled: Boolean = true,
+    val batteryOptimizationIgnored: Boolean = false,
+    val appVersion: String = "",
+)
+
+private data class SystemStatus(
+    val hasFileAccess: Boolean,
+    val notificationsEnabled: Boolean,
+    val batteryOptimizationIgnored: Boolean,
+)
+
+class SettingsViewModel(
+    private val appContext: Context,
+    private val settingsStore: SettingsStore,
+    private val providerRepository: ProviderRepository,
+) : ViewModel() {
+
+    private val systemStatus = MutableStateFlow(readSystemStatus())
+    private val appVersion: String = readVersion()
+
+    val uiState: StateFlow<SettingsUiState> = combine(
+        settingsStore.settings,
+        providerRepository.observeAll(),
+        systemStatus,
+    ) { settings, providers, system ->
+        SettingsUiState(
+            providers = providers,
+            activeProviderId = settings.activeProviderId,
+            approvalMode = settings.approvalMode,
+            maxSteps = settings.maxSteps,
+            hasFileAccess = system.hasFileAccess,
+            notificationsEnabled = system.notificationsEnabled,
+            batteryOptimizationIgnored = system.batteryOptimizationIgnored,
+            appVersion = appVersion,
+        )
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.Eagerly,
+        SettingsUiState(
+            hasFileAccess = systemStatus.value.hasFileAccess,
+            notificationsEnabled = systemStatus.value.notificationsEnabled,
+            batteryOptimizationIgnored = systemStatus.value.batteryOptimizationIgnored,
+            appVersion = appVersion,
+        ),
+    )
+
+    private fun readSystemStatus(): SystemStatus = SystemStatus(
+        hasFileAccess = hasFileAccess(appContext),
+        notificationsEnabled = NotificationManagerCompat.from(appContext).areNotificationsEnabled(),
+        batteryOptimizationIgnored = isIgnoringBatteryOptimizations(),
+    )
+
+    private fun isIgnoringBatteryOptimizations(): Boolean {
+        val powerManager = appContext.getSystemService(Context.POWER_SERVICE) as PowerManager
+        return powerManager.isIgnoringBatteryOptimizations(appContext.packageName)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun readVersion(): String = try {
+        appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName.orEmpty()
+    } catch (e: Exception) {
+        ""
+    }
+
+    fun refreshSystemStatus() {
+        systemStatus.value = readSystemStatus()
+    }
+
+    fun selectProvider(id: String) {
+        viewModelScope.launch {
+            settingsStore.update { it.copy(activeProviderId = id) }
+        }
+    }
+
+    fun setApprovalMode(mode: ApprovalMode) {
+        viewModelScope.launch {
+            settingsStore.update { it.copy(approvalMode = mode) }
+        }
+    }
+
+    fun setMaxSteps(steps: Int) {
+        val clamped = steps.coerceIn(1, 200)
+        viewModelScope.launch {
+            settingsStore.update { it.copy(maxSteps = clamped) }
+        }
+    }
+
+    fun notificationsSupported(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+}

@@ -3,6 +3,7 @@
     <string name="app_name">PocketCode</string>
     <string name="ready">PocketCode готов</string>
     <string name="stop">Стоп</string>
+
     <string name="notification_channel_agent">Агент</string>
     <string name="notification_channel_agent_desc">Ход работы агента</string>
     <string name="notification_channel_approval">Подтверждение</string>
@@ -11,4 +12,98 @@
     <string name="notification_running_tool">Выполняет: %1$s</string>
     <string name="notification_waiting_approval">Ждёт подтверждения: %1$s</string>
     <string name="approval_notification_title">Требуется подтверждение</string>
+
+    <string name="cd_add">Добавить</string>
+    <string name="cd_back">Назад</string>
+    <string name="cd_delete">Удалить</string>
+    <string name="cd_folder">Папка</string>
+    <string name="cd_settings">Настройки</string>
+    <string name="cd_send">Отправить</string>
+    <string name="cd_stop">Остановить</string>
+    <string name="cd_check">Выбрано</string>
+    <string name="cd_edit">Изменить</string>
+
+    <string name="sessions_title">Чаты</string>
+    <string name="new_chat">Новый чат</string>
+    <string name="empty_sessions">Пока нет чатов. Создайте первый чат.</string>
+    <string name="delete">Удалить</string>
+    <string name="delete_confirm_title">Удалить чат?</string>
+    <string name="delete_confirm_text">Все сообщения чата будут удалены.</string>
+    <string name="cancel">Отмена</string>
+    <string name="ok">ОК</string>
+    <string name="file_access_needed_title">Нужен доступ к файлам</string>
+    <string name="file_access_needed_text">Без доступа к памяти агент не сможет читать и изменять файлы в выбранной папке.</string>
+    <string name="file_access_needed_chat">Для нового чата нужен доступ к файлам.</string>
+    <string name="grant_access">Выдать доступ</string>
+    <string name="folder_label">Папка: %1$s</string>
+    <string name="menu_more">Меню чата</string>
+
+    <string name="folder_title">Выбор папки</string>
+    <string name="folder_up">..</string>
+    <string name="folder_create">Создать папку</string>
+    <string name="folder_select">Выбрать эту папку</string>
+    <string name="folder_name">Имя папки</string>
+    <string name="folder_no_access">Нет доступа</string>
+    <string name="folder_create_action">Создать</string>
+    <string name="folder_name_invalid">Имя не должно быть пустым, содержать / или равняться ..</string>
+    <string name="folder_create_failed">Не удалось создать папку</string>
+    <string name="folder_empty">Папок нет</string>
+
+    <string name="settings_title">Настройки</string>
+    <string name="settings_providers">Провайдеры</string>
+    <string name="settings_add_provider">Добавить провайдера</string>
+    <string name="settings_edit_provider">Изменить</string>
+    <string name="settings_no_providers">Провайдеры не добавлены</string>
+    <string name="settings_approval">Режим подтверждений</string>
+    <string name="approval_ask">Спрашивать (ASK)</string>
+    <string name="approval_auto">Автоматически (AUTO)</string>
+    <string name="approval_auto_warning">В режиме AUTO агент без подтверждения изменяет файлы и выполняет shell-команды.</string>
+    <string name="settings_max_steps">Предел шагов (1–200)</string>
+    <string name="settings_file_access">Доступ к файлам</string>
+    <string name="settings_notifications">Уведомления</string>
+    <string name="settings_battery">Оптимизация батареи</string>
+    <string name="settings_version">Версия приложения</string>
+    <string name="state_granted">Доступ есть</string>
+    <string name="state_not_granted">Доступа нет</string>
+    <string name="state_enabled">Включены</string>
+    <string name="state_disabled">Выключены</string>
+    <string name="state_battery_off">Отключена</string>
+    <string name="state_battery_on">Включена</string>
+    <string name="action_allow">Разрешить</string>
+    <string name="action_disable_battery">Отключить оптимизацию</string>
+    <string name="provider_active">активный</string>
+    <string name="max_steps_hint">1–200</string>
+
+    <string name="provider_new_title">Новый провайдер</string>
+    <string name="provider_edit_title">Провайдер</string>
+    <string name="template_deepseek">DeepSeek</string>
+    <string name="template_openai">OpenAI</string>
+    <string name="template_local">Локальный llama.cpp</string>
+    <string name="provider_name">Название</string>
+    <string name="provider_base_url">Base URL</string>
+    <string name="provider_model">Модель</string>
+    <string name="provider_api_key">API-ключ</string>
+    <string name="provider_api_key_hint">оставьте пустым, чтобы не менять</string>
+    <string name="provider_delete_key">Удалить ключ</string>
+    <string name="provider_key_stored">Ключ сохранён</string>
+    <string name="provider_context">Контекст (токенов)</string>
+    <string name="provider_max_output">Максимум ответа (пусто — по умолчанию)</string>
+    <string name="provider_temperature">Температура (пусто — по умолчанию)</string>
+    <string name="provider_parallel">Параллельные вызовы инструментов</string>
+    <string name="provider_echo_reasoning">Возвращать reasoning_content</string>
+    <string name="provider_extra_json">Дополнительный JSON</string>
+    <string name="provider_test">Проверить</string>
+    <string name="provider_save">Сохранить</string>
+    <string name="provider_testing">Проверка…</string>
+    <string name="provider_test_ok">Ответ: %1$s</string>
+    <string name="provider_test_error">Ошибка: %1$s</string>
+    <string name="provider_test_empty_answer">Ответ получен без текста</string>
+    <string name="error_number">Некорректное число</string>
+
+    <string name="chat_fallback_title">Чат</string>
+    <string name="chat_empty">Сообщений пока нет</string>
+    <string name="role_user">Вы</string>
+    <string name="role_assistant">Агент</string>
+    <string name="role_tool">Инструмент</string>
+    <string name="chat_tool_calls">Вызов инструментов: %1$s</string>
 </resources>

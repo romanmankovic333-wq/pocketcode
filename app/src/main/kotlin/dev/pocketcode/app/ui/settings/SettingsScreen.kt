@@ -1,0 +1,317 @@
+package dev.pocketcode.app.ui.settings
+
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.pocketcode.app.R
+import dev.pocketcode.app.ui.rememberRequestFileAccess
+import dev.pocketcode.core.model.ApprovalMode
+
+@Composable
+fun SettingsScreen(
+    viewModel: SettingsViewModel,
+    onBack: () -> Unit,
+    onAddProvider: () -> Unit,
+    onEditProvider: (String) -> Unit,
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) viewModel.refreshSystemStatus()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val requestFileAccess = rememberRequestFileAccess(onResult = viewModel::refreshSystemStatus)
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { viewModel.refreshSystemStatus() }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.settings_title)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_back),
+                            contentDescription = stringResource(R.string.cd_back),
+                        )
+                    }
+                },
+            )
+        },
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item {
+                Text(
+                    text = stringResource(R.string.settings_providers),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+            if (uiState.providers.isEmpty()) {
+                item {
+                    Text(
+                        text = stringResource(R.string.settings_no_providers),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            } else {
+                items(uiState.providers) { provider ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                            .clickable { viewModel.selectProvider(provider.id) }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(text = provider.name, style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                text = "${provider.model} · ${provider.baseUrl}",
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                            )
+                        }
+                        if (provider.id == uiState.activeProviderId) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_check),
+                                contentDescription = stringResource(R.string.cd_check),
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(end = 4.dp),
+                            )
+                        }
+                        TextButton(
+                            onClick = { onEditProvider(provider.id) },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
+                            Text(stringResource(R.string.settings_edit_provider))
+                        }
+                    }
+                }
+            }
+            item {
+                OutlinedButton(
+                    onClick = onAddProvider,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) {
+                    Icon(painterResource(R.drawable.ic_add), contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.settings_add_provider))
+                }
+            }
+
+            item { HorizontalDivider() }
+
+            item {
+                Text(
+                    text = stringResource(R.string.settings_approval),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = uiState.approvalMode == ApprovalMode.ASK,
+                        onClick = { viewModel.setApprovalMode(ApprovalMode.ASK) },
+                        label = { Text(stringResource(R.string.approval_ask)) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    )
+                    FilterChip(
+                        selected = uiState.approvalMode == ApprovalMode.AUTO,
+                        onClick = { viewModel.setApprovalMode(ApprovalMode.AUTO) },
+                        label = { Text(stringResource(R.string.approval_auto)) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    )
+                }
+            }
+            item {
+                Text(
+                    text = stringResource(R.string.approval_auto_warning),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+
+            item { HorizontalDivider() }
+
+            item {
+                Column {
+                    Text(
+                        text = stringResource(R.string.settings_max_steps),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = { viewModel.setMaxSteps(uiState.maxSteps - 1) },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) { Text("−") }
+                        Text(
+                            text = uiState.maxSteps.toString(),
+                            style = MaterialTheme.typography.titleLarge,
+                        )
+                        OutlinedButton(
+                            onClick = { viewModel.setMaxSteps(uiState.maxSteps + 1) },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) { Text("+") }
+                    }
+                }
+            }
+
+            item { HorizontalDivider() }
+
+            item {
+                Column {
+                    Text(
+                        text = stringResource(R.string.settings_file_access),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(
+                                if (uiState.hasFileAccess) R.string.state_granted else R.string.state_not_granted,
+                            ),
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (!uiState.hasFileAccess) {
+                            Button(
+                                onClick = requestFileAccess,
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) { Text(stringResource(R.string.grant_access)) }
+                        }
+                    }
+                }
+            }
+
+            item {
+                Column {
+                    Text(
+                        text = stringResource(R.string.settings_notifications),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(
+                                if (uiState.notificationsEnabled) R.string.state_enabled else R.string.state_disabled,
+                            ),
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (viewModel.notificationsSupported() && !uiState.notificationsEnabled) {
+                            Button(
+                                onClick = {
+                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                },
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) { Text(stringResource(R.string.action_allow)) }
+                        }
+                    }
+                }
+            }
+
+            item {
+                Column {
+                    Text(
+                        text = stringResource(R.string.settings_battery),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(
+                                if (uiState.batteryOptimizationIgnored) {
+                                    R.string.state_battery_off
+                                } else {
+                                    R.string.state_battery_on
+                                },
+                            ),
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (!uiState.batteryOptimizationIgnored) {
+                            Button(
+                                onClick = {
+                                    val intent = Intent(
+                                        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                        Uri.parse("package:${context.packageName}"),
+                                    )
+                                    runCatching { context.startActivity(intent) }
+                                },
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) { Text(stringResource(R.string.action_disable_battery)) }
+                        }
+                    }
+                }
+            }
+
+            item { HorizontalDivider() }
+
+            item {
+                Text(
+                    text = stringResource(R.string.settings_version) + ": ${uiState.appVersion}",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+    }
+}
