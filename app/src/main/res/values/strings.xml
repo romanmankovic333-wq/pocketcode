@@ -2,4 +2,13 @@
 <resources>
     <string name="app_name">PocketCode</string>
     <string name="ready">PocketCode готов</string>
+    <string name="stop">Стоп</string>
+    <string name="notification_channel_agent">Агент</string>
+    <string name="notification_channel_agent_desc">Ход работы агента</string>
+    <string name="notification_channel_approval">Подтверждение</string>
+    <string name="notification_channel_approval_desc">Запросы подтверждения действий</string>
+    <string name="notification_thinking">Думает</string>
+    <string name="notification_running_tool">Выполняет: %1$s</string>
+    <string name="notification_waiting_approval">Ждёт подтверждения: %1$s</string>
+    <string name="approval_notification_title">Требуется подтверждение</string>
 </resources>

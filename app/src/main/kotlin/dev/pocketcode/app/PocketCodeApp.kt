@@ -2,12 +2,24 @@ package dev.pocketcode.app
 
 import android.app.Application
 import android.content.Context
+import android.content.Intent
+import androidx.core.content.ContextCompat
 import androidx.room.Room
 import dev.pocketcode.app.data.ChatRepository
 import dev.pocketcode.app.data.ProviderRepository
 import dev.pocketcode.app.data.db.AppDatabase
 import dev.pocketcode.app.data.settings.KeyCipher
 import dev.pocketcode.app.data.settings.SettingsStore
+import dev.pocketcode.app.service.AgentService
+import dev.pocketcode.core.agent.AgentLoop
+import dev.pocketcode.core.agent.AgentRunner
+import dev.pocketcode.core.llm.LlmClient
+import dev.pocketcode.core.llm.OpenAiClient
+import dev.pocketcode.core.tools.ToolRegistry
+import java.util.UUID
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import okhttp3.OkHttpClient
 
 class PocketCodeApp : Application() {
@@ -16,6 +28,8 @@ class PocketCodeApp : Application() {
 
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
+
+    val scope: CoroutineScope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
 
     val database: AppDatabase by lazy {
         Room.databaseBuilder(appContext, AppDatabase::class.java, "pocketcode.db").build()
@@ -34,4 +48,31 @@ class AppContainer(context: Context) {
     }
 
     val okHttpClient: OkHttpClient by lazy { OkHttpClient() }
+
+    val llmClient: LlmClient by lazy { OpenAiClient(okHttpClient) }
+
+    val agentRunner: AgentRunner by lazy {
+        val now = { System.currentTimeMillis() }
+        val newId = { UUID.randomUUID().toString() }
+        val loop = AgentLoop(
+            llm = llmClient,
+            tools = ToolRegistry.default(),
+            now = now,
+            newId = newId,
+        )
+        AgentRunner(
+            loop = loop,
+            store = chatRepository,
+            config = providerRepository,
+            scope = scope,
+            now = now,
+            newId = newId,
+            onStart = {
+                ContextCompat.startForegroundService(
+                    appContext,
+                    Intent(appContext, AgentService::class.java),
+                )
+            },
+        )
+    }
 }
