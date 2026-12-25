@@ -6,7 +6,10 @@ APK=app/build/outputs/apk/debug/app-debug.apk
 if adb devices 2>/dev/null | grep -qE '\sdevice$'; then
   adb install -r "$APK"
 else
-  cp "$APK" "$HOME/storage/downloads/pocketcode-debug.apk"
-  termux-open "$HOME/storage/downloads/pocketcode-debug.apk"
+  VERSION="$(sed -n 's/^[[:space:]]*versionName = "\(.*\)"/\1/p' app/build.gradle.kts | head -n 1)"
+  TARGET="$HOME/storage/downloads/pocketcode-${VERSION:-debug}.apk"
+  cp "$APK" "$TARGET"
+  echo "APK скопирован: $TARGET"
+  termux-open "$TARGET"
   echo "Подтвердите установку на экране телефона"
 fi
