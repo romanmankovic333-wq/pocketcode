@@ -1,9 +1,10 @@
 package dev.pocketcode.core.agent
 
+import dev.pocketcode.core.skills.Skill
 import java.io.File
 import java.io.IOException
 
-fun buildSystemPrompt(workspace: File, date: String): String {
+fun buildSystemPrompt(workspace: File, date: String, skills: List<Skill> = emptyList()): String {
     val base = """
         You are PocketCode, an autonomous coding agent running inside an Android app on the user's phone.
         Workspace: ${workspace.absolutePath}. All file tools are limited to it. Paths are relative to it.
@@ -17,12 +18,32 @@ fun buildSystemPrompt(workspace: File, date: String): String {
         Today: $date.
     """.trimIndent()
 
+    val withSkills = base + skillsBlock(skills)
+
     val agentsFile = File(workspace, "AGENTS.md")
-    if (!agentsFile.isFile) return base
+    if (!agentsFile.isFile) return withSkills
     val instructions = try {
         agentsFile.readText(Charsets.UTF_8)
     } catch (e: IOException) {
-        return base
+        return withSkills
     }
-    return base + "\n\nProject instructions (AGENTS.md):\n" + instructions.take(20000)
+    return withSkills + "\n\nProject instructions (AGENTS.md):\n" + instructions.take(20000)
 }
+
+private fun skillsBlock(skills: List<Skill>): String {
+    val valid = skills.filter { it.isValid }
+    if (valid.isEmpty()) return ""
+    val builder = StringBuilder()
+    builder.append("\n\nAvailable skills (call use_skill with the skill name to load full instructions before using it):")
+    var used = 0
+    for (skill in valid) {
+        val description = skill.description.replace(Regex("\\s+"), " ").trim().take(200)
+        val line = "\n- ${skill.name}: $description"
+        if (used + line.length > SKILLS_LIMIT) break
+        builder.append(line)
+        used += line.length
+    }
+    return builder.toString()
+}
+
+private const val SKILLS_LIMIT = 4000

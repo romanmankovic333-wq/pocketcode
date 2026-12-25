@@ -37,6 +37,8 @@ import dev.pocketcode.app.ui.settings.ProviderEditScreen
 import dev.pocketcode.app.ui.settings.ProviderEditViewModel
 import dev.pocketcode.app.ui.settings.SettingsScreen
 import dev.pocketcode.app.ui.settings.SettingsViewModel
+import dev.pocketcode.app.ui.skills.SkillsScreen
+import dev.pocketcode.app.ui.skills.SkillsViewModel
 import kotlinx.coroutines.flow.StateFlow
 
 const val RESULT_FOLDER_KEY = "selected_folder"
@@ -44,6 +46,7 @@ const val RESULT_FOLDER_KEY = "selected_folder"
 object Routes {
     const val SESSIONS = "sessions"
     const val SETTINGS = "settings"
+    const val SKILLS = "skills"
     const val FOLDER = "folder"
     const val CHAT_PATTERN = "chat/{sessionId}"
     const val PROVIDER_PATTERN = "provider/{providerId}"
@@ -179,7 +182,17 @@ fun AppNav(container: AppContainer) {
                 onBack = { navController.popBackStack() },
                 onAddProvider = { navController.navigate(Routes.provider(ProviderEditViewModel.NEW_ID)) },
                 onEditProvider = { id -> navController.navigate(Routes.provider(id)) },
+                onOpenSkills = { navController.navigate(Routes.SKILLS) },
             )
+        }
+
+        composable(Routes.SKILLS) {
+            val viewModel: SkillsViewModel = viewModel(
+                factory = viewModelFactory {
+                    SkillsViewModel(container.settingsStore, container.skillRepository)
+                },
+            )
+            SkillsScreen(viewModel = viewModel, onBack = { navController.popBackStack() })
         }
 
         composable(

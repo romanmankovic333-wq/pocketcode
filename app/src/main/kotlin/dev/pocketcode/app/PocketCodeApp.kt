@@ -11,12 +11,14 @@ import dev.pocketcode.app.data.db.AppDatabase
 import dev.pocketcode.app.data.db.DatabaseBackup
 import dev.pocketcode.app.data.settings.KeyCipher
 import dev.pocketcode.app.data.settings.SettingsStore
+import dev.pocketcode.app.data.skills.SkillRepository
 import dev.pocketcode.app.service.AgentService
 import dev.pocketcode.core.agent.AgentLoop
 import dev.pocketcode.core.agent.AgentRunner
 import dev.pocketcode.core.llm.LlmClient
 import dev.pocketcode.core.llm.OpenAiClient
 import dev.pocketcode.core.tools.ToolRegistry
+import dev.pocketcode.core.tools.UseSkillTool
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
@@ -63,7 +65,15 @@ class AppContainer(context: Context) {
 
     val llmClient: LlmClient by lazy { OpenAiClient(okHttpClient) }
 
-    val toolRegistry: ToolRegistry by lazy { ToolRegistry.default() }
+    val skillRepository: SkillRepository by lazy { SkillRepository(appContext) }
+
+    val toolRegistry: ToolRegistry by lazy {
+        ToolRegistry.default(
+            listOf(
+                UseSkillTool { workspace -> skillRepository.availableSkills(workspace) },
+            ),
+        )
+    }
 
     val agentRunner: AgentRunner by lazy {
         val now = { System.currentTimeMillis() }
@@ -88,6 +98,7 @@ class AppContainer(context: Context) {
                 )
             },
             riskOf = { call -> toolRegistry.riskOf(call) },
+            availableSkills = { workspace -> skillRepository.availableSkills(workspace) },
         )
     }
 }

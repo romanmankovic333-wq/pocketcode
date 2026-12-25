@@ -54,6 +54,23 @@
     <string name="settings_add_provider">Добавить провайдера</string>
     <string name="settings_edit_provider">Изменить</string>
     <string name="settings_no_providers">Провайдеры не добавлены</string>
+    <string name="settings_skills">Скиллы</string>
+    <string name="skills_title">Скиллы</string>
+    <string name="skills_import">Импортировать из рабочей папки</string>
+    <string name="skills_hint">Скиллы — папки .pocketcode/skills/&lt;имя&gt;/SKILL.md в рабочей папке или в данных приложения. В системный промпт попадают только доверенные и включённые скиллы.</string>
+    <string name="skills_empty">Скиллы не найдены. Добавьте их в рабочую папку и нажмите «Импортировать».</string>
+    <string name="skills_source">Источник: %1$s</string>
+    <string name="skills_invalid">Ошибка формата: %1$s</string>
+    <string name="skills_status_trusted">Доверен и включён</string>
+    <string name="skills_status_disabled">Доверен, но выключен</string>
+    <string name="skills_status_untrusted">Не доверен — в промпт не попадает</string>
+    <string name="skills_status_changed">Файл изменился — доверие сброшено</string>
+    <string name="skills_status_invalid">Невалидный скилл</string>
+    <string name="skills_trust">Доверять</string>
+    <string name="skills_enable">Включить</string>
+    <string name="skills_disable">Выключить</string>
+    <string name="skills_delete">Удалить</string>
+
     <string name="settings_approval">Режим подтверждений</string>
     <string name="approval_ask">Спрашивать (ASK)</string>
     <string name="approval_auto">Автоматически (AUTO)</string>

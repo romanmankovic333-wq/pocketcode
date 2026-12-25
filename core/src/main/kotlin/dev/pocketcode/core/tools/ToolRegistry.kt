@@ -60,7 +60,7 @@ class ToolRegistry(tools: List<Tool>) {
     }
 
     companion object {
-        fun default(): ToolRegistry = ToolRegistry(
+        fun default(extra: List<Tool> = emptyList()): ToolRegistry = ToolRegistry(
             listOf(
                 ReadFileTool(),
                 WriteFileTool(),
@@ -69,7 +69,7 @@ class ToolRegistry(tools: List<Tool>) {
                 SearchFilesTool(),
                 ShellTool(),
                 TodoTool(),
-            ),
+            ) + extra,
         )
     }
 }

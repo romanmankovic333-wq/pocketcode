@@ -54,6 +54,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onAddProvider: () -> Unit,
     onEditProvider: (String) -> Unit,
+    onOpenSkills: () -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -150,6 +151,15 @@ fun SettingsScreen(
                     Icon(painterResource(R.drawable.ic_add), contentDescription = null)
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.settings_add_provider))
+                }
+            }
+
+            item {
+                OutlinedButton(
+                    onClick = onOpenSkills,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) {
+                    Text(stringResource(R.string.settings_skills))
                 }
             }
 

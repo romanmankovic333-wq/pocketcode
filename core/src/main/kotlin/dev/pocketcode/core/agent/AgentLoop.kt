@@ -8,6 +8,7 @@ import dev.pocketcode.core.model.ChatMessage
 import dev.pocketcode.core.model.ProviderConfig
 import dev.pocketcode.core.model.Role
 import dev.pocketcode.core.model.ToolCall
+import dev.pocketcode.core.skills.Skill
 import dev.pocketcode.core.tools.TodoItem
 import dev.pocketcode.core.tools.ToolContext
 import dev.pocketcode.core.tools.ToolRegistry
@@ -31,6 +32,7 @@ data class AgentInput(
     val workspace: File,
     val todos: MutableStateFlow<List<TodoItem>>,
     val maxSteps: Int = 50,
+    val skills: List<Skill> = emptyList(),
 )
 
 enum class FinishReason { COMPLETED, MAX_STEPS }
@@ -64,7 +66,7 @@ class AgentLoop(
         val systemMessage = ChatMessage(
             id = newId(),
             role = Role.SYSTEM,
-            content = buildSystemPrompt(input.workspace, date),
+            content = buildSystemPrompt(input.workspace, date, input.skills),
             createdAt = now(),
         )
         val maxChars = (

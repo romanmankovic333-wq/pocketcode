@@ -7,6 +7,7 @@ import dev.pocketcode.core.model.ChatMessage
 import dev.pocketcode.core.model.ProviderConfig
 import dev.pocketcode.core.model.Role
 import dev.pocketcode.core.model.ToolCall
+import dev.pocketcode.core.skills.Skill
 import dev.pocketcode.core.tools.TodoItem
 import dev.pocketcode.core.tools.ToolRegistry
 import dev.pocketcode.core.tools.ToolRisk
@@ -71,6 +72,7 @@ class AgentRunner(
     private val onStart: () -> Unit,
     private val riskOf: (ToolCall) -> ToolRisk = { ToolRisk.WRITE },
     private val policy: ApprovalPolicy = ApprovalPolicy(),
+    private val availableSkills: suspend (File) -> List<Skill> = { emptyList() },
 ) {
     private val _state = MutableStateFlow(RunState())
     val state: StateFlow<RunState> = _state.asStateFlow()
@@ -157,6 +159,11 @@ class AgentRunner(
                 return
             }
 
+            val skills = try {
+                availableSkills(workspace)
+            } catch (e: Exception) {
+                emptyList()
+            }
             val input = AgentInput(
                 provider = cfg.provider,
                 apiKey = cfg.apiKey,
@@ -164,6 +171,7 @@ class AgentRunner(
                 workspace = workspace,
                 todos = todosFlow(sessionId),
                 maxSteps = cfg.maxSteps,
+                skills = skills,
             )
             loop.run(
                 input = input,
