@@ -36,12 +36,22 @@ import kotlinx.serialization.json.putJsonObject
 fun normalizeStdioCommand(raw: String?): String {
     val lines = raw.orEmpty().replace("\r", "").split('\n').map { it.trim() }.filter { it.isNotEmpty() }
     if (lines.isEmpty()) return ""
-    val out = StringBuilder(lines.first())
+    val joined = StringBuilder(lines.first())
     for (i in 1 until lines.size) {
         val prev = lines[i - 1]
         val glue = prev.endsWith("/") || prev.endsWith("\\") || prev.endsWith("-") || prev.endsWith("=")
-        if (!glue) out.append(' ')
-        out.append(lines[i])
+        if (!glue) joined.append(' ')
+        joined.append(lines[i])
+    }
+    val out = StringBuilder()
+    for (token in joined.toString().split(Regex("\\s+"))) {
+        if (token.isEmpty()) continue
+        if (out.isNotEmpty() && !out.endsWith(" ") && (out.endsWith("/") || out.endsWith("\\"))) {
+            out.append(token)
+        } else {
+            if (out.isNotEmpty()) out.append(' ')
+            out.append(token)
+        }
     }
     return out.toString().trim()
 }
@@ -306,7 +316,13 @@ class StdioMcpClient(
                         continue
                     want = req["id"]
                     while True:
-                        obj = q.get()
+                        try:
+                            obj = q.get(timeout=0.5)
+                        except queue.Empty:
+                            if proc.poll() is not None:
+                                conn.close()
+                                raise SystemExit(1)
+                            continue
                         if obj.get("id") == want:
                             f.write((json.dumps(obj, ensure_ascii=False) + "\n").encode("utf-8"))
                             break
