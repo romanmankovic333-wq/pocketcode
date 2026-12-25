@@ -7,6 +7,9 @@ import androidx.core.content.ContextCompat
 import androidx.room.Room
 import dev.pocketcode.app.data.ChatRepository
 import dev.pocketcode.app.data.ProviderRepository
+import dev.pocketcode.app.data.attachments.AttachmentStore
+import dev.pocketcode.app.data.attachments.ReadAttachmentTool
+import dev.pocketcode.app.data.attachments.ReadImageTool
 import dev.pocketcode.app.data.db.AppDatabase
 import dev.pocketcode.app.data.db.DatabaseBackup
 import dev.pocketcode.app.data.settings.KeyCipher
@@ -47,7 +50,7 @@ class AppContainer(context: Context) {
     val database: AppDatabase by lazy {
         runCatching { databaseBackup.backupIfNeeded(AppDatabase.VERSION) }
         Room.databaseBuilder(appContext, AppDatabase::class.java, "pocketcode.db")
-            .addMigrations(AppDatabase.MIGRATION_1_2)
+            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3)
             .build()
     }
 
@@ -67,6 +70,8 @@ class AppContainer(context: Context) {
 
     val llmClient: LlmClient by lazy { OpenAiClient(okHttpClient) }
 
+    val attachmentStore: AttachmentStore by lazy { AttachmentStore(appContext) }
+
     val skillRepository: SkillRepository by lazy { SkillRepository(appContext) }
 
     val toolRegistry: ToolRegistry by lazy {
@@ -79,6 +84,8 @@ class AppContainer(context: Context) {
                 RunSkillScriptTool { workspace, skill, path, args ->
                     skillRepository.runSkillScript(workspace, skill, path, args)
                 },
+                ReadImageTool(attachmentStore),
+                ReadAttachmentTool(attachmentStore),
             ),
         )
     }

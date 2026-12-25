@@ -4,6 +4,8 @@ import dev.pocketcode.app.data.db.MessageEntity
 import dev.pocketcode.app.data.db.toEntity
 import dev.pocketcode.app.data.db.toModel
 import dev.pocketcode.app.data.validateProvider
+import dev.pocketcode.core.model.Attachment
+import dev.pocketcode.core.model.AttachmentKind
 import dev.pocketcode.core.model.ChatMessage
 import dev.pocketcode.core.model.ProviderConfig
 import dev.pocketcode.core.model.Role
@@ -54,6 +56,53 @@ class MappersTest {
         val restored = entity.toModel()
         assertEquals(message, restored)
         assertEquals("[]", entity.toolCallsJson)
+    }
+
+    @Test
+    fun user_message_attachments_roundtrip() {
+        val attachment = Attachment(
+            id = "a1",
+            kind = AttachmentKind.IMAGE,
+            path = "/files/attachments/s1/a1_photo.jpg",
+            name = "photo.jpg",
+            mime = "image/jpeg",
+            size = 1234,
+            thumbnailPath = "/files/attachments/s1/a1_vision.jpg",
+            width = 640,
+            height = 480,
+        )
+        val message = ChatMessage(
+            id = "m5",
+            role = Role.USER,
+            content = "что на фото?",
+            createdAt = 789L,
+            attachments = listOf(attachment),
+        )
+        val entity = message.toEntity("s1")
+        assertTrue(entity.attachmentsJson.contains("a1"))
+        assertEquals(message, entity.toModel())
+    }
+
+    @Test
+    fun broken_attachments_json_gives_empty_list() {
+        val entity = MessageEntity(
+            id = "m6",
+            sessionId = "s1",
+            seq = 0,
+            role = "USER",
+            content = "x",
+            reasoning = null,
+            toolCallsJson = "[]",
+            toolCallId = null,
+            toolName = null,
+            isError = false,
+            promptTokens = null,
+            completionTokens = null,
+            cachedTokens = null,
+            createdAt = 1L,
+            attachmentsJson = "{bad",
+        )
+        assertTrue(entity.toModel().attachments.isEmpty())
     }
 
     @Test

@@ -1,5 +1,6 @@
 package dev.pocketcode.app.data.db
 
+import dev.pocketcode.core.model.Attachment
 import dev.pocketcode.core.model.ChatMessage
 import dev.pocketcode.core.model.ProviderConfig
 import dev.pocketcode.core.model.Role
@@ -14,11 +15,17 @@ private val mapperJson = Json {
 }
 
 private val toolCallListSerializer = ListSerializer(ToolCall.serializer())
+private val attachmentListSerializer = ListSerializer(Attachment.serializer())
 
 fun MessageEntity.toModel(): ChatMessage {
     val roleModel = runCatching { Role.valueOf(role) }.getOrDefault(Role.USER)
     val toolCalls = try {
         mapperJson.decodeFromString(toolCallListSerializer, toolCallsJson)
+    } catch (e: Exception) {
+        emptyList()
+    }
+    val attachments = try {
+        mapperJson.decodeFromString(attachmentListSerializer, attachmentsJson)
     } catch (e: Exception) {
         emptyList()
     }
@@ -42,6 +49,7 @@ fun MessageEntity.toModel(): ChatMessage {
         toolName = toolName,
         isError = isError,
         usage = usageModel,
+        attachments = attachments,
     )
 }
 
@@ -60,6 +68,7 @@ fun ChatMessage.toEntity(sessionId: String): MessageEntity = MessageEntity(
     completionTokens = usage?.completionTokens,
     cachedTokens = usage?.cachedTokens,
     createdAt = createdAt,
+    attachmentsJson = mapperJson.encodeToString(attachmentListSerializer, attachments),
 )
 
 fun ProviderEntity.toModel(): ProviderConfig = ProviderConfig(

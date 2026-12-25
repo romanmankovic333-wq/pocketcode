@@ -4,6 +4,8 @@ import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.json.JsonObject
 
+import dev.pocketcode.core.model.Attachment
+
 data class ToolSpec(val name: String, val description: String, val parameters: JsonObject)
 
 data class ToolResult(val output: String, val isError: Boolean = false)
@@ -15,6 +17,13 @@ data class TodoItem(val text: String, val status: TodoStatus)
 data class ToolContext(
     val workspace: File,
     val todos: MutableStateFlow<List<TodoItem>>,
+    /** ID текущей сессии: вложения доступны только в её пределах. */
+    val sessionId: String = "",
+    val visionEnabled: Boolean = false,
+    /** Вложения только из истории текущей сессии (только чтение). */
+    val sessionAttachments: List<Attachment> = emptyList(),
+    /** Изображения, которые инструмент (read_image) добавляет к следующему запросу модели. */
+    val pendingAttachments: MutableList<Attachment> = mutableListOf(),
 )
 
 /** Ошибка в аргументах модели. Её текст уходит модели как результат инструмента. */

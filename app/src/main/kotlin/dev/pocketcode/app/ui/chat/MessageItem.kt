@@ -1,5 +1,8 @@
 package dev.pocketcode.app.ui.chat
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -17,17 +20,26 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.pocketcode.app.R
+import dev.pocketcode.app.data.attachments.ImageSizes
+import dev.pocketcode.core.model.Attachment
+import dev.pocketcode.core.model.AttachmentKind
 import dev.pocketcode.core.model.ChatMessage
 import dev.pocketcode.core.model.Role
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -54,7 +66,7 @@ internal fun primaryArgument(argumentsJson: String): String {
 @Composable
 fun ChatMessageItem(message: ChatMessage) {
     when (message.role) {
-        Role.USER -> UserMessageBlock(message.content)
+        Role.USER -> UserMessageBlock(message.content, message.attachments)
         Role.ASSISTANT -> AssistantContent(content = message.content, reasoning = message.reasoning)
         Role.TOOL -> AssistantContent(content = message.content, reasoning = message.reasoning)
         Role.SYSTEM -> Unit
@@ -62,18 +74,94 @@ fun ChatMessageItem(message: ChatMessage) {
 }
 
 @Composable
-fun UserMessageBlock(content: String) {
+fun UserMessageBlock(content: String, attachments: List<Attachment> = emptyList()) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
         shape = RoundedCornerShape(12.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Text(
-            text = content,
-            style = MaterialTheme.typography.bodyMedium,
+        Column(
             modifier = Modifier.padding(12.dp),
+        ) {
+            if (content.isNotEmpty()) {
+                Text(
+                    text = content,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            attachments.forEach { attachment ->
+                if (content.isNotEmpty()) Spacer(Modifier.heightIn(min = 8.dp))
+                AttachmentPreview(attachment)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AttachmentPreview(attachment: Attachment) {
+    if (attachment.kind == AttachmentKind.IMAGE) {
+        val path = attachment.thumbnailPath ?: attachment.path
+        val bitmap by produceState<Bitmap?>(initialValue = null, key1 = path) {
+            value = withContext(Dispatchers.IO) { decodePreviewBitmap(path) }
+        }
+        val image = bitmap
+        Column(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+            if (image != null) {
+                Image(
+                    bitmap = image.asImageBitmap(),
+                    contentDescription = attachment.name,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 240.dp)
+                        .clip(RoundedCornerShape(8.dp)),
+                )
+            } else {
+                Text(
+                    text = stringResource(R.string.attachment_image, attachment.name),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            val dimensions = if (attachment.width != null && attachment.height != null) {
+                " · ${attachment.width}×${attachment.height}"
+            } else {
+                ""
+            }
+            Text(
+                text = attachment.name.ifBlank { stringResource(R.string.attachment_image, "") } +
+                    dimensions + " · " + formatSize(attachment.size),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    } else {
+        val label = when (attachment.kind) {
+            AttachmentKind.VIDEO -> stringResource(R.string.attachment_video, attachment.name)
+            AttachmentKind.FILE -> stringResource(R.string.attachment_file, attachment.name)
+            AttachmentKind.IMAGE -> stringResource(R.string.attachment_image, attachment.name)
+        }
+        Text(
+            text = "$label · ${formatSize(attachment.size)}",
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(bottom = 4.dp),
         )
     }
+}
+
+private fun decodePreviewBitmap(path: String): Bitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(path, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    val options = BitmapFactory.Options().apply {
+        inSampleSize = ImageSizes.sampleSizeFor(bounds.outWidth, bounds.outHeight, 512)
+    }
+    return BitmapFactory.decodeFile(path, options)
+}
+
+private fun formatSize(bytes: Long): String = when {
+    bytes >= 1024 * 1024 -> String.format(java.util.Locale.US, "%.1f МБ", bytes / (1024.0 * 1024.0))
+    bytes >= 1024 -> String.format(java.util.Locale.US, "%.1f КБ", bytes / 1024.0)
+    else -> "$bytes Б"
 }
 
 @Composable

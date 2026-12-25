@@ -37,4 +37,5 @@ data class ChatMessage(
     val toolName: String? = null,
     val isError: Boolean = false,
     val usage: TokenUsage? = null,
+    val attachments: List<Attachment> = emptyList(),
 )

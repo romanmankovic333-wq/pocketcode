@@ -241,7 +241,12 @@ fun AppNav(container: AppContainer) {
             val sessionId = Uri.decode(backStackEntry.arguments?.getString("sessionId").orEmpty())
             val viewModel: ChatViewModel = viewModel(
                 factory = viewModelFactory {
-                    ChatViewModel(sessionId, container.chatRepository, container.agentRunner)
+                    ChatViewModel(
+                        sessionId,
+                        container.chatRepository,
+                        container.agentRunner,
+                        container.attachmentStore,
+                    )
                 },
             )
             ChatScreen(viewModel = viewModel, onBack = { navController.popBackStack() })

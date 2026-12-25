@@ -220,6 +220,22 @@ fun ProviderEditScreen(
                     onCheckedChange = viewModel::updateEchoReasoning,
                 )
             }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clickable { viewModel.updateVision(!uiState.vision) },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.provider_vision),
+                    modifier = Modifier.weight(1f),
+                )
+                Switch(
+                    checked = uiState.vision,
+                    onCheckedChange = viewModel::updateVision,
+                )
+            }
             OutlinedTextField(
                 value = uiState.extraBodyJson,
                 onValueChange = viewModel::updateExtraBodyJson,

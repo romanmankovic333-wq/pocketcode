@@ -74,7 +74,7 @@ class ToolRegistry(tools: List<Tool>) {
     }
 }
 
-internal fun objectSchema(
+fun objectSchema(
     properties: List<Pair<String, JsonObject>>,
     required: List<String>,
 ): JsonObject = buildJsonObject {
@@ -86,22 +86,22 @@ internal fun objectSchema(
     put("additionalProperties", false)
 }
 
-internal fun stringSchema(description: String): JsonObject = buildJsonObject {
+fun stringSchema(description: String): JsonObject = buildJsonObject {
     put("type", "string")
     put("description", description)
 }
 
-internal fun intSchema(description: String): JsonObject = buildJsonObject {
+fun intSchema(description: String): JsonObject = buildJsonObject {
     put("type", "integer")
     put("description", description)
 }
 
-internal fun boolSchema(description: String): JsonObject = buildJsonObject {
+fun boolSchema(description: String): JsonObject = buildJsonObject {
     put("type", "boolean")
     put("description", description)
 }
 
-internal fun JsonObject.requiredString(name: String): String {
+fun JsonObject.requiredString(name: String): String {
     val element = this[name] ?: throw ToolArgumentException("Не указан обязательный параметр: $name")
     if (element is JsonNull) throw ToolArgumentException("Не указан обязательный параметр: $name")
     val primitive = element as? JsonPrimitive ?: throw ToolArgumentException("Параметр $name должен быть строкой")
@@ -109,7 +109,7 @@ internal fun JsonObject.requiredString(name: String): String {
     return primitive.content
 }
 
-internal fun JsonObject.optionalString(name: String): String? {
+fun JsonObject.optionalString(name: String): String? {
     val element = this[name] ?: return null
     if (element is JsonNull) return null
     val primitive = element as? JsonPrimitive ?: throw ToolArgumentException("Параметр $name должен быть строкой")
@@ -117,14 +117,14 @@ internal fun JsonObject.optionalString(name: String): String? {
     return primitive.content
 }
 
-internal fun JsonObject.optionalInt(name: String): Int? {
+fun JsonObject.optionalInt(name: String): Int? {
     val element = this[name] ?: return null
     if (element is JsonNull) return null
     val primitive = element as? JsonPrimitive ?: throw ToolArgumentException("Параметр $name должен быть числом")
     return primitive.intOrNull ?: throw ToolArgumentException("Параметр $name должен быть целым числом")
 }
 
-internal fun JsonObject.optionalBool(name: String): Boolean? {
+fun JsonObject.optionalBool(name: String): Boolean? {
     val element = this[name] ?: return null
     if (element is JsonNull) return null
     val primitive = element as? JsonPrimitive ?: throw ToolArgumentException("Параметр $name должен быть логическим значением")
@@ -132,11 +132,11 @@ internal fun JsonObject.optionalBool(name: String): Boolean? {
         ?: throw ToolArgumentException("Параметр $name должен быть true или false")
 }
 
-internal fun JsonObject.requiredArray(name: String): JsonArray {
+fun JsonObject.requiredArray(name: String): JsonArray {
     val element = this[name] ?: throw ToolArgumentException("Не указан обязательный параметр: $name")
     if (element is JsonNull) throw ToolArgumentException("Не указан обязательный параметр: $name")
     return element as? JsonArray ?: throw ToolArgumentException("Параметр $name должен быть массивом")
 }
 
-internal fun JsonElement?.asObjectOrThrow(name: String): JsonObject =
+fun JsonElement?.asObjectOrThrow(name: String): JsonObject =
     this as? JsonObject ?: throw ToolArgumentException("Элемент параметра $name должен быть объектом")

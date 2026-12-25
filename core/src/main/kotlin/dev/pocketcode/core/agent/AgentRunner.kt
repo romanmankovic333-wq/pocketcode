@@ -3,6 +3,7 @@ package dev.pocketcode.core.agent
 import dev.pocketcode.core.llm.LlmClient
 import dev.pocketcode.core.llm.LlmException
 import dev.pocketcode.core.model.ApprovalMode
+import dev.pocketcode.core.model.Attachment
 import dev.pocketcode.core.model.ChatMessage
 import dev.pocketcode.core.model.ProviderConfig
 import dev.pocketcode.core.model.Role
@@ -89,14 +90,15 @@ class AgentRunner(
 
     fun todos(sessionId: String): StateFlow<List<TodoItem>> = todosFlow(sessionId)
 
-    fun start(sessionId: String, text: String): Boolean {
+    fun start(sessionId: String, text: String, attachments: List<Attachment> = emptyList()): Boolean {
         val trimmed = text.trim()
-        if (trimmed.isEmpty()) return false
+        if (trimmed.isEmpty() && attachments.isEmpty()) return false
+        val content = trimmed.ifEmpty { "Опиши вложение" }
         synchronized(startLock) {
             if (_state.value.running) return false
             _state.value = RunState(sessionId = sessionId, running = true)
             job = scope.launch(start = CoroutineStart.LAZY) {
-                runSession(sessionId, trimmed)
+                runSession(sessionId, content, attachments)
             }
         }
         try {
@@ -131,7 +133,7 @@ class AgentRunner(
         _state.update { it.copy(error = null) }
     }
 
-    private suspend fun runSession(sessionId: String, text: String) {
+    private suspend fun runSession(sessionId: String, text: String, attachments: List<Attachment>) {
         try {
             val session = store.session(sessionId)
                 ?: throw IllegalStateException("Чат не найден")
@@ -141,6 +143,7 @@ class AgentRunner(
                 role = Role.USER,
                 content = text,
                 createdAt = now(),
+                attachments = attachments,
             )
             store.append(sessionId, userMessage)
             if (existing.isEmpty()) {
@@ -172,6 +175,7 @@ class AgentRunner(
                 todos = todosFlow(sessionId),
                 maxSteps = cfg.maxSteps,
                 skills = skills,
+                sessionId = sessionId,
             )
             loop.run(
                 input = input,

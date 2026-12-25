@@ -1,9 +1,12 @@
 package dev.pocketcode.core.llm
 
+import dev.pocketcode.core.model.Attachment
+import dev.pocketcode.core.model.AttachmentKind
 import dev.pocketcode.core.model.ChatMessage
 import dev.pocketcode.core.model.ProviderConfig
 import dev.pocketcode.core.model.Role
 import dev.pocketcode.core.tools.ToolSpec
+import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlin.system.measureTimeMillis
 import kotlin.test.AfterTest
@@ -22,11 +25,16 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import okhttp3.OkHttpClient
 
 class OpenAiClientTest {
+
+    @get:Rule
+    val temp = TemporaryFolder()
 
     private lateinit var server: MockWebServer
     private lateinit var client: OpenAiClient
@@ -48,6 +56,7 @@ class OpenAiClientTest {
         baseUrl: String = server.url("/v1").toString().trimEnd('/'),
         echoReasoning: Boolean = false,
         extraBodyJson: String? = null,
+        vision: Boolean = false,
     ) = ProviderConfig(
         id = "p1",
         name = "Test",
@@ -55,6 +64,7 @@ class OpenAiClientTest {
         model = "test-model",
         echoReasoning = echoReasoning,
         extraBodyJson = extraBodyJson,
+        vision = vision,
     )
 
     private fun userMessage(text: String = "Привет") = ChatMessage(
@@ -223,5 +233,43 @@ class OpenAiClientTest {
         assertFalse(error.retryable)
         assertTrue(error.httpCode == null)
         assertTrue(server.requestCount == 0)
+    }
+
+    private fun imageMessage(): ChatMessage {
+        val file = File(temp.root, "photo.jpg").apply { writeBytes(byteArrayOf(1, 2, 3, 4)) }
+        val attachment = Attachment(
+            id = "att-1",
+            kind = AttachmentKind.IMAGE,
+            path = file.absolutePath,
+            name = "photo.jpg",
+            mime = "image/jpeg",
+            size = 4,
+            thumbnailPath = file.absolutePath,
+        )
+        return userMessage("Что на фото?").copy(attachments = listOf(attachment))
+    }
+
+    @Test
+    fun vision_enabled_sends_text_and_image_content_parts() {
+        server.enqueue(sseResponse("""{"choices":[{"delta":{"content":"кот"},"finish_reason":"stop"}]}""", "[DONE]"))
+        collect(provider(vision = true), listOf(imageMessage()))
+        val body = json.parseToJsonElement(server.takeRequest().body!!.utf8()).jsonObject
+        val content = body["messages"]!!.jsonArray[0].jsonObject["content"]!!.jsonArray
+        assertEquals(2, content.size)
+        assertEquals("text", content[0].jsonObject["type"]!!.jsonPrimitive.content)
+        assertTrue(content[0].jsonObject["text"]!!.jsonPrimitive.content.contains("attachment://att-1"))
+        assertEquals("image_url", content[1].jsonObject["type"]!!.jsonPrimitive.content)
+        val url = content[1].jsonObject["image_url"]!!.jsonObject["url"]!!.jsonPrimitive.content
+        assertTrue(url.startsWith("data:image/jpeg;base64,"), url)
+    }
+
+    @Test
+    fun vision_disabled_keeps_plain_text_with_attachment_id() {
+        server.enqueue(sseResponse("""{"choices":[{"delta":{"content":"ok"},"finish_reason":"stop"}]}""", "[DONE]"))
+        collect(provider(vision = false), listOf(imageMessage()))
+        val body = json.parseToJsonElement(server.takeRequest().body!!.utf8()).jsonObject
+        val content = body["messages"]!!.jsonArray[0].jsonObject["content"]!!.jsonPrimitive.content
+        assertTrue(content.contains("attachment://att-1"))
+        assertFalse(content.contains("image_url"))
     }
 }

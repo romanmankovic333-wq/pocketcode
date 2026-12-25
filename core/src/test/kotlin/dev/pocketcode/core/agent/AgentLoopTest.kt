@@ -4,6 +4,9 @@ import dev.pocketcode.core.llm.LlmClient
 import dev.pocketcode.core.llm.LlmException
 import dev.pocketcode.core.llm.LlmRequest
 import dev.pocketcode.core.llm.StreamEvent
+import dev.pocketcode.core.model.ApprovalMode
+import dev.pocketcode.core.model.Attachment
+import dev.pocketcode.core.model.AttachmentKind
 import dev.pocketcode.core.model.ChatMessage
 import dev.pocketcode.core.model.ProviderConfig
 import dev.pocketcode.core.model.Role
@@ -356,6 +359,50 @@ class AgentLoopTest {
         assertEquals(2, client.requests.size)
         assertEquals(FinishReason.MAX_STEPS, (events.last() as AgentEvent.Finished).reason)
         assertEquals(2, events.count { it is AgentEvent.MessageCommitted && it.message.role == Role.TOOL })
+    }
+
+    @Test
+    fun pending_tool_image_is_added_to_next_request_without_ui_message() {
+        val imageAttachment = Attachment(
+            id = "img-1",
+            kind = AttachmentKind.IMAGE,
+            path = "/tmp/a.jpg",
+            name = "a.jpg",
+            mime = "image/jpeg",
+        )
+        val call = ToolCall("c1", "read_image", "{}")
+        val imageTool = object : Tool {
+            override val spec = ToolSpec("read_image", "test", JsonObject(emptyMap()))
+            override val readOnly = true
+            override suspend fun execute(args: JsonObject, context: ToolContext): ToolResult {
+                context.pendingAttachments.add(imageAttachment)
+                return ToolResult("prepared")
+            }
+        }
+        val client = FakeLlmClient(
+            listOf(
+                FakeResponse.Success(toolCalls = listOf(call)),
+                FakeResponse.Success(text = "done"),
+            ),
+        )
+        val events = mutableListOf<AgentEvent>()
+        runTest {
+            runLoop(
+                newLoop(client, ToolRegistry(listOf(imageTool))),
+                input(listOf(user())),
+                events,
+            )
+        }
+        assertEquals(2, client.requests.size)
+        val sent = client.requests[1].messages
+        val injected = sent.lastOrNull { it.attachments.isNotEmpty() }
+        assertNotNull(injected)
+        assertEquals(Role.USER, injected.role)
+        assertEquals(listOf(imageAttachment), injected.attachments)
+        val committedUser = events.filterIsInstance<AgentEvent.MessageCommitted>()
+            .map { it.message }
+            .filter { it.role == Role.USER && it.attachments.isNotEmpty() }
+        assertTrue(committedUser.isEmpty())
     }
 
     @Test

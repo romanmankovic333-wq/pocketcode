@@ -35,6 +35,7 @@ data class ProviderEditUiState(
     val temperature: String = "",
     val parallelToolCalls: Boolean = true,
     val echoReasoning: Boolean = false,
+    val vision: Boolean = false,
     val extraBodyJson: String = "",
     val baseUrlError: String? = null,
     val extraBodyError: String? = null,
@@ -74,6 +75,7 @@ class ProviderEditViewModel(
                             temperature = config.temperature?.toString().orEmpty(),
                             parallelToolCalls = config.parallelToolCalls,
                             echoReasoning = config.echoReasoning,
+                            vision = config.vision,
                             extraBodyJson = config.extraBodyJson.orEmpty(),
                         )
                     }
@@ -91,6 +93,7 @@ class ProviderEditViewModel(
     fun updateTemperature(value: String) = _uiState.update { it.copy(temperature = value, formError = null) }
     fun updateParallelToolCalls(value: Boolean) = _uiState.update { it.copy(parallelToolCalls = value) }
     fun updateEchoReasoning(value: Boolean) = _uiState.update { it.copy(echoReasoning = value) }
+    fun updateVision(value: Boolean) = _uiState.update { it.copy(vision = value) }
     fun updateExtraBodyJson(value: String) = _uiState.update { it.copy(extraBodyJson = value, extraBodyError = null) }
 
     fun applyTemplate(template: ProviderTemplate) {
@@ -155,6 +158,7 @@ class ProviderEditViewModel(
             temperature = temperature,
             parallelToolCalls = state.parallelToolCalls,
             echoReasoning = state.echoReasoning,
+            vision = state.vision,
             extraBodyJson = state.extraBodyJson.trim().takeIf { it.isNotEmpty() },
         )
         return try {

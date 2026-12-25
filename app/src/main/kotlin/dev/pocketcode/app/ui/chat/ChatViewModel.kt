@@ -1,27 +1,35 @@
 package dev.pocketcode.app.ui.chat
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.pocketcode.app.data.ChatRepository
+import dev.pocketcode.app.data.attachments.AttachmentStore
 import dev.pocketcode.app.data.db.SessionEntity
 import dev.pocketcode.core.agent.AgentRunner
 import dev.pocketcode.core.agent.RunState
+import dev.pocketcode.core.model.Attachment
 import dev.pocketcode.core.model.ChatMessage
 import dev.pocketcode.core.model.Role
 import dev.pocketcode.core.model.ToolCall
 import dev.pocketcode.core.tools.TodoItem
 import dev.pocketcode.core.tools.ToolRisk
 import java.io.File
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 sealed interface ChatAction {
-    data class Send(val text: String) : ChatAction
+    data class Send(val text: String, val attachments: List<Attachment> = emptyList()) : ChatAction
     data object Stop : ChatAction
     data class Approve(val callId: String) : ChatAction
     data class Deny(val callId: String) : ChatAction
@@ -56,6 +64,7 @@ data class ChatUiState(
     val runningInOtherSession: Boolean = false,
     val pendingApproval: ToolCall? = null,
     val pendingApprovalRisk: ToolRisk? = null,
+    val pendingAttachments: List<Attachment> = emptyList(),
     val notice: String? = null,
     val error: String? = null,
 ) {
@@ -67,12 +76,24 @@ data class ChatUiState(
         }
 }
 
+private data class ExtraUi(
+    val liveText: String,
+    val liveReasoning: String,
+    val todos: List<TodoItem>,
+    val pendingAttachments: List<Attachment>,
+    val attachError: String?,
+)
+
 @OptIn(FlowPreview::class)
 class ChatViewModel(
     private val sessionId: String,
     private val chatRepository: ChatRepository,
     private val agentRunner: AgentRunner,
+    private val attachmentStore: AttachmentStore,
 ) : ViewModel() {
+
+    private val pendingAttachments = MutableStateFlow<List<Attachment>>(emptyList())
+    private val attachError = MutableStateFlow<String?>(null)
 
     private val liveFlow = agentRunner.state
         .map { state ->
@@ -80,14 +101,31 @@ class ChatViewModel(
         }
         .sample(60)
 
+    private val extraFlow = combine(
+        liveFlow,
+        agentRunner.todos(sessionId),
+        pendingAttachments,
+        attachError,
+    ) { live, todos, pending, error ->
+        ExtraUi(live.first, live.second, todos, pending, error)
+    }
+
     val uiState: StateFlow<ChatUiState> = combine(
         chatRepository.observeMessages(sessionId),
         chatRepository.observeSession(sessionId),
         agentRunner.state,
-        liveFlow,
-        agentRunner.todos(sessionId),
-    ) { messages, session, runnerState, live, todos ->
-        buildUiState(messages, session, runnerState, live.first, live.second, todos)
+        extraFlow,
+    ) { messages, session, runnerState, extra ->
+        buildUiState(
+            messages = messages,
+            session = session,
+            runnerState = runnerState,
+            sampledLiveText = extra.liveText,
+            sampledLiveReasoning = extra.liveReasoning,
+            todos = extra.todos,
+            pendingAttachments = extra.pendingAttachments,
+            attachError = extra.attachError,
+        )
     }.stateIn(
         viewModelScope,
         SharingStarted.Eagerly,
@@ -101,6 +139,8 @@ class ChatViewModel(
         sampledLiveText: String,
         sampledLiveReasoning: String,
         todos: List<TodoItem>,
+        pendingAttachments: List<Attachment>,
+        attachError: String?,
     ): ChatUiState {
         val own = runnerState.sessionId == sessionId
         val resultByCall = messages
@@ -179,21 +219,48 @@ class ChatViewModel(
             runningInOtherSession = runnerState.running && !own,
             pendingApproval = if (own) runnerState.pendingApproval else null,
             pendingApprovalRisk = if (own) runnerState.pendingRisk else null,
+            pendingAttachments = pendingAttachments,
             notice = if (own) runnerState.notice else null,
-            error = if (own) runnerState.error else null,
+            error = (if (own) runnerState.error else null) ?: attachError,
         )
+    }
+
+    fun attach(uri: Uri) {
+        viewModelScope.launch {
+            try {
+                val attachment = withContext(Dispatchers.IO) { attachmentStore.importUri(sessionId, uri) }
+                pendingAttachments.update { it + attachment }
+                attachError.value = null
+            } catch (e: Exception) {
+                attachError.value = e.message ?: "Не удалось прикрепить файл"
+            }
+        }
+    }
+
+    fun removeAttachment(id: String) {
+        val removed = pendingAttachments.value.firstOrNull { it.id == id }
+        pendingAttachments.update { list -> list.filterNot { it.id == id } }
+        if (removed != null) {
+            viewModelScope.launch(Dispatchers.IO) { attachmentStore.delete(removed) }
+        }
     }
 
     fun onAction(action: ChatAction) {
         when (action) {
             is ChatAction.Send -> {
                 val text = action.text.trim()
-                if (text.isNotEmpty()) agentRunner.start(sessionId, text)
+                if (text.isEmpty() && action.attachments.isEmpty()) return
+                if (agentRunner.start(sessionId, text, action.attachments)) {
+                    pendingAttachments.value = emptyList()
+                }
             }
             ChatAction.Stop -> agentRunner.cancel()
             is ChatAction.Approve -> agentRunner.resolveApproval(action.callId, true)
             is ChatAction.Deny -> agentRunner.resolveApproval(action.callId, false)
-            ChatAction.DismissError -> agentRunner.clearError()
+            ChatAction.DismissError -> {
+                agentRunner.clearError()
+                attachError.value = null
+            }
         }
     }
 }

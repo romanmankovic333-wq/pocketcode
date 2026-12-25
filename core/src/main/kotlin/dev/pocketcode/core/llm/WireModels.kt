@@ -31,7 +31,7 @@ internal data class WireStreamOptions(@SerialName("include_usage") val includeUs
 @Serializable
 internal data class WireMessage(
     val role: Role,
-    val content: String,
+    val content: kotlinx.serialization.json.JsonElement,
     @SerialName("reasoning_content") val reasoningContent: String? = null,
     @SerialName("tool_calls") val toolCalls: List<WireToolCall>? = null,
     @SerialName("tool_call_id") val toolCallId: String? = null,

@@ -126,6 +126,7 @@
     <string name="provider_temperature">Температура (пусто — по умолчанию)</string>
     <string name="provider_parallel">Параллельные вызовы инструментов</string>
     <string name="provider_echo_reasoning">Возвращать reasoning_content</string>
+    <string name="provider_vision">Поддержка изображений (vision)</string>
     <string name="provider_extra_json">Дополнительный JSON</string>
     <string name="provider_test">Проверить</string>
     <string name="provider_save">Сохранить</string>
@@ -164,6 +165,11 @@
     <string name="risk_termux_admin">Администрирование Termux / запуск скриптов</string>
     <string name="risk_self_modify">Изменение приложения</string>
     <string name="input_placeholder">Сообщение…</string>
+    <string name="cd_attach">Прикрепить файл</string>
+    <string name="attachment_file">Файл: %1$s</string>
+    <string name="attachment_video">Видео: %1$s</string>
+    <string name="attachment_image">Изображение: %1$s</string>
+    <string name="attachment_vision_warning">Если провайдер не поддерживает vision, изображения не будут отправлены модели.</string>
     <string name="running_in_other_chat">В другом чате уже идёт запуск агента</string>
     <string name="scroll_down">Вниз</string>
     <string name="token_line">вход %1$d · выход %2$d</string>

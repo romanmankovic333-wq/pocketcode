@@ -33,6 +33,7 @@ data class AgentInput(
     val todos: MutableStateFlow<List<TodoItem>>,
     val maxSteps: Int = 50,
     val skills: List<Skill> = emptyList(),
+    val sessionId: String = "",
 )
 
 enum class FinishReason { COMPLETED, MAX_STEPS }
@@ -61,7 +62,13 @@ class AgentLoop(
     /** Бросает LlmException, если модель недоступна после повторов. Отмена — через корутину. */
     suspend fun run(input: AgentInput, gate: ApprovalGate, emit: suspend (AgentEvent) -> Unit) {
         val history = input.history.toMutableList()
-        val context = ToolContext(input.workspace, input.todos)
+        val context = ToolContext(
+            workspace = input.workspace,
+            todos = input.todos,
+            sessionId = input.sessionId,
+            visionEnabled = input.provider.vision,
+            sessionAttachments = input.history.flatMap { it.attachments }.distinctBy { it.id },
+        )
         val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(now()))
         val systemMessage = ChatMessage(
             id = newId(),
@@ -113,6 +120,20 @@ class AgentLoop(
                 )
                 emit(AgentEvent.MessageCommitted(toolMessage))
                 history.add(toolMessage)
+            }
+
+            if (context.pendingAttachments.isNotEmpty()) {
+                val pending = context.pendingAttachments.toList()
+                context.pendingAttachments.clear()
+                history.add(
+                    ChatMessage(
+                        id = newId(),
+                        role = Role.USER,
+                        content = "Изображение, полученное инструментом",
+                        createdAt = now(),
+                        attachments = pending,
+                    ),
+                )
             }
 
             if (step >= input.maxSteps) {

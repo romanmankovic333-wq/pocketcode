@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledIconButton
@@ -31,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -53,6 +56,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.pocketcode.app.R
+import dev.pocketcode.core.model.AttachmentKind
 import dev.pocketcode.core.tools.TodoStatus
 import dev.pocketcode.core.tools.ToolRisk
 import kotlinx.coroutines.launch
@@ -72,6 +76,9 @@ fun ChatScreen(
     val notificationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { }
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) viewModel.attach(uri)
+    }
 
     val showLive = uiState.running && (uiState.liveText.isNotEmpty() || uiState.liveReasoning.isNotEmpty())
     val totalItems = uiState.items.size + if (showLive) 1 else 0
@@ -100,12 +107,13 @@ fun ChatScreen(
 
     fun send() {
         val text = draft
-        if (text.isBlank() || uiState.runningInOtherSession) return
+        val attachments = uiState.pendingAttachments
+        if ((text.isBlank() && attachments.isEmpty()) || uiState.runningInOtherSession) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !notificationAsked) {
             notificationAsked = true
             notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-        onAction(ChatAction.Send(text))
+        onAction(ChatAction.Send(text, attachments))
         draft = ""
     }
 
@@ -245,6 +253,49 @@ fun ChatScreen(
                 PlanSection(uiState.todos)
             }
 
+            if (uiState.pendingAttachments.isNotEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        uiState.pendingAttachments.forEach { attachment ->
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                shape = RoundedCornerShape(8.dp),
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = attachment.name,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        maxLines = 1,
+                                        modifier = Modifier.padding(start = 8.dp),
+                                    )
+                                    IconButton(
+                                        onClick = { viewModel.removeAttachment(attachment.id) },
+                                        modifier = Modifier.size(40.dp),
+                                    ) {
+                                        Text("✕", style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (uiState.pendingAttachments.any { it.kind == AttachmentKind.IMAGE }) {
+                        Text(
+                            text = stringResource(R.string.attachment_vision_warning),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+            }
+
             uiState.pendingApproval?.let { call ->
                 ApprovalPanel(
                     toolName = call.name,
@@ -270,6 +321,15 @@ fun ChatScreen(
                     .padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.Bottom,
             ) {
+                IconButton(
+                    onClick = { filePicker.launch(arrayOf("*/*")) },
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_attach),
+                        contentDescription = stringResource(R.string.cd_attach),
+                    )
+                }
                 OutlinedTextField(
                     value = draft,
                     onValueChange = { draft = it },
@@ -292,7 +352,8 @@ fun ChatScreen(
                 } else {
                     FilledIconButton(
                         onClick = { send() },
-                        enabled = draft.isNotBlank() && !uiState.runningInOtherSession,
+                        enabled = (draft.isNotBlank() || uiState.pendingAttachments.isNotEmpty()) &&
+                            !uiState.runningInOtherSession,
                         modifier = Modifier.size(48.dp),
                     ) {
                         Icon(

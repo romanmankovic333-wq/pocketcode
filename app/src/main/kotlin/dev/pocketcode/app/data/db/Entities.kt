@@ -65,4 +65,6 @@ data class MessageEntity(
     val completionTokens: Int?,
     val cachedTokens: Int?,
     val createdAt: Long,
+    /** JSON-массив Attachment, "[]" если пусто. */
+    @ColumnInfo(defaultValue = "'[]'") val attachmentsJson: String = "[]",
 )
