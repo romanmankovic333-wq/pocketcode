@@ -31,6 +31,8 @@ import dev.pocketcode.app.ui.chat.ChatViewModel
 import dev.pocketcode.app.ui.chat.ChatScreen
 import dev.pocketcode.app.ui.folder.FolderPickerScreen
 import dev.pocketcode.app.ui.folder.FolderPickerViewModel
+import dev.pocketcode.app.ui.mcp.McpScreen
+import dev.pocketcode.app.ui.mcp.McpViewModel
 import dev.pocketcode.app.ui.sessions.SessionsScreen
 import dev.pocketcode.app.ui.sessions.SessionsViewModel
 import dev.pocketcode.app.ui.settings.ProviderEditScreen
@@ -47,6 +49,7 @@ object Routes {
     const val SESSIONS = "sessions"
     const val SETTINGS = "settings"
     const val SKILLS = "skills"
+    const val MCP = "mcp"
     const val FOLDER = "folder"
     const val CHAT_PATTERN = "chat/{sessionId}"
     const val PROVIDER_PATTERN = "provider/{providerId}"
@@ -183,6 +186,7 @@ fun AppNav(container: AppContainer) {
                 onAddProvider = { navController.navigate(Routes.provider(ProviderEditViewModel.NEW_ID)) },
                 onEditProvider = { id -> navController.navigate(Routes.provider(id)) },
                 onOpenSkills = { navController.navigate(Routes.SKILLS) },
+                onOpenMcp = { navController.navigate(Routes.MCP) },
             )
         }
 
@@ -197,6 +201,15 @@ fun AppNav(container: AppContainer) {
                 },
             )
             SkillsScreen(viewModel = viewModel, onBack = { navController.popBackStack() })
+        }
+
+        composable(Routes.MCP) {
+            val viewModel: McpViewModel = viewModel(
+                factory = viewModelFactory {
+                    McpViewModel(container.mcpRepository, container.mcpManager)
+                },
+            )
+            McpScreen(viewModel = viewModel, onBack = { navController.popBackStack() })
         }
 
         composable(

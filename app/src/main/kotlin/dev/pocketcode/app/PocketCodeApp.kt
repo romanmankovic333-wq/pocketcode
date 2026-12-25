@@ -12,6 +12,8 @@ import dev.pocketcode.app.data.attachments.ReadAttachmentTool
 import dev.pocketcode.app.data.attachments.ReadImageTool
 import dev.pocketcode.app.data.db.AppDatabase
 import dev.pocketcode.app.data.db.DatabaseBackup
+import dev.pocketcode.app.data.mcp.McpManager
+import dev.pocketcode.app.data.mcp.McpRepository
 import dev.pocketcode.app.data.settings.KeyCipher
 import dev.pocketcode.app.data.settings.SettingsStore
 import dev.pocketcode.app.data.skills.SkillRepository
@@ -29,10 +31,18 @@ import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 
 class PocketCodeApp : Application() {
     val container: AppContainer by lazy { AppContainer(this) }
+
+    override fun onCreate() {
+        super.onCreate()
+        container.scope.launch {
+            runCatching { container.mcpManager.refresh() }
+        }
+    }
 }
 
 class AppContainer(context: Context) {
@@ -50,7 +60,11 @@ class AppContainer(context: Context) {
     val database: AppDatabase by lazy {
         runCatching { databaseBackup.backupIfNeeded(AppDatabase.VERSION) }
         Room.databaseBuilder(appContext, AppDatabase::class.java, "pocketcode.db")
-            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3)
+            .addMigrations(
+                AppDatabase.MIGRATION_1_2,
+                AppDatabase.MIGRATION_2_3,
+                AppDatabase.MIGRATION_3_4,
+            )
             .build()
     }
 
@@ -67,6 +81,8 @@ class AppContainer(context: Context) {
     }
 
     val okHttpClient: OkHttpClient by lazy { OkHttpClient() }
+
+    val mcpRepository: McpRepository by lazy { McpRepository(database.mcpDao(), keyCipher) }
 
     val llmClient: LlmClient by lazy { OpenAiClient(okHttpClient) }
 
@@ -89,6 +105,8 @@ class AppContainer(context: Context) {
             ),
         )
     }
+
+    val mcpManager: McpManager by lazy { McpManager(mcpRepository, okHttpClient, toolRegistry) }
 
     val agentRunner: AgentRunner by lazy {
         val now = { System.currentTimeMillis() }

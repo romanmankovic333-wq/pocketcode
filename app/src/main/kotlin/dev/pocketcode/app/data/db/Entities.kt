@@ -36,6 +36,21 @@ data class SessionEntity(
     val cachedTokens: Long = 0,
 )
 
+@Entity(tableName = "mcp_servers")
+data class McpServerEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val url: String,
+    val transport: String,
+    val authHeader: String?,
+    /** base64(iv + шифртекст), AES-GCM, ключ в Android Keystore. */
+    val tokenEncrypted: String?,
+    val enabled: Boolean,
+    val timeoutSeconds: Int,
+    /** ToolRisk.name */
+    val risk: String,
+)
+
 @Entity(
     tableName = "messages",
     foreignKeys = [

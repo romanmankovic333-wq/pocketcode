@@ -19,18 +19,42 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 
 class ToolRegistry(tools: List<Tool>) {
-    private val byName = tools.associateBy { it.spec.name }
-    val specs: List<ToolSpec> = tools.map { it.spec }
+    private val lock = Any()
+    private val baseTools = LinkedHashMap<String, Tool>()
+    private val dynamicTools = LinkedHashMap<String, Tool>()
 
-    fun isReadOnly(name: String): Boolean = byName[name]?.readOnly ?: true
+    init {
+        tools.forEach { baseTools[it.spec.name] = it }
+    }
 
-    fun riskOf(call: ToolCall): ToolRisk = byName[call.name]?.risk ?: ToolRisk.READ_ONLY
+    val specs: List<ToolSpec>
+        get() = synchronized(lock) { (baseTools.values + dynamicTools.values).map { it.spec } }
+
+    /** Заменяет динамические инструменты (например, MCP) без изменения базовых. */
+    fun replaceDynamic(tools: List<Tool>) {
+        synchronized(lock) {
+            dynamicTools.clear()
+            tools.forEach { dynamicTools[it.spec.name] = it }
+        }
+    }
+
+    fun isReadOnly(name: String): Boolean = synchronized(lock) {
+        (baseTools[name] ?: dynamicTools[name])?.readOnly ?: true
+    }
+
+    fun riskOf(call: ToolCall): ToolRisk = synchronized(lock) {
+        (baseTools[call.name] ?: dynamicTools[call.name])?.risk ?: ToolRisk.READ_ONLY
+    }
 
     suspend fun execute(call: ToolCall, context: ToolContext): ToolResult {
-        val tool = byName[call.name] ?: return ToolResult(
-            output = "Неизвестный инструмент: ${call.name}. Доступные: ${byName.keys.sorted().joinToString(", ")}",
-            isError = true,
-        )
+        val tool = synchronized(lock) { baseTools[call.name] ?: dynamicTools[call.name] }
+        if (tool == null) {
+            val names = synchronized(lock) { (baseTools.keys + dynamicTools.keys).sorted().joinToString(", ") }
+            return ToolResult(
+                output = "Неизвестный инструмент: ${call.name}. Доступные: $names",
+                isError = true,
+            )
+        }
         val args = parseObject(call.argumentsJson) ?: return ToolResult(
             output = "Аргументы не являются JSON-объектом: ${call.argumentsJson}",
             isError = true,

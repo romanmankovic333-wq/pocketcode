@@ -17,6 +17,16 @@ interface ProviderDao {
 }
 
 @Dao
+interface McpDao {
+    @Query("SELECT * FROM mcp_servers ORDER BY name") fun observeAll(): Flow<List<McpServerEntity>>
+    @Query("SELECT * FROM mcp_servers") suspend fun getAll(): List<McpServerEntity>
+    @Query("SELECT * FROM mcp_servers WHERE id = :id") suspend fun get(id: String): McpServerEntity?
+    @Upsert suspend fun upsert(server: McpServerEntity)
+    @Query("DELETE FROM mcp_servers WHERE id = :id") suspend fun delete(id: String)
+    @Query("UPDATE mcp_servers SET enabled = :enabled WHERE id = :id") suspend fun setEnabled(id: String, enabled: Boolean)
+}
+
+@Dao
 interface ChatDao {
     @Query("SELECT * FROM sessions ORDER BY updatedAt DESC") fun observeSessions(): Flow<List<SessionEntity>>
     @Query("SELECT DISTINCT workspacePath FROM sessions") suspend fun workspacePaths(): List<String>
