@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dev.pocketcode.core.model.ApprovalMode
+import dev.pocketcode.core.tools.ToolRisk
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -16,6 +17,7 @@ data class AppSettings(
     val approvalMode: ApprovalMode = ApprovalMode.ASK,
     val maxSteps: Int = 50,
     val lastWorkspace: String = "/storage/emulated/0/PocketCode",
+    val maxAutoRisk: ToolRisk = ToolRisk.WRITE,
 )
 
 private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
@@ -28,6 +30,7 @@ class SettingsStore(context: Context) {
         val approvalMode = stringPreferencesKey("approval_mode")
         val maxSteps = intPreferencesKey("max_steps")
         val lastWorkspace = stringPreferencesKey("last_workspace")
+        val maxAutoRisk = stringPreferencesKey("max_auto_risk")
     }
 
     val settings: Flow<AppSettings> = appContext.settingsDataStore.data.map { prefs -> read(prefs) }
@@ -40,8 +43,12 @@ class SettingsStore(context: Context) {
             prefs[Keys.approvalMode] = updated.approvalMode.name
             prefs[Keys.maxSteps] = updated.maxSteps.coerceIn(1, 200)
             prefs[Keys.lastWorkspace] = updated.lastWorkspace
+            prefs[Keys.maxAutoRisk] = sanitizeAutoRisk(updated.maxAutoRisk).name
         }
     }
+
+    private fun sanitizeAutoRisk(risk: ToolRisk): ToolRisk =
+        if (risk == ToolRisk.SHELL) ToolRisk.SHELL else ToolRisk.WRITE
 
     private fun read(prefs: Preferences): AppSettings {
         val defaults = AppSettings()
@@ -49,11 +56,15 @@ class SettingsStore(context: Context) {
             runCatching { ApprovalMode.valueOf(stored) }.getOrNull()
         } ?: ApprovalMode.ASK
         val steps = (prefs[Keys.maxSteps] ?: defaults.maxSteps).coerceIn(1, 200)
+        val autoRisk = prefs[Keys.maxAutoRisk]?.let { stored ->
+            runCatching { ToolRisk.valueOf(stored) }.getOrNull()
+        }?.let { sanitizeAutoRisk(it) } ?: ToolRisk.WRITE
         return AppSettings(
             activeProviderId = prefs[Keys.activeProviderId]?.takeIf { it.isNotEmpty() },
             approvalMode = mode,
             maxSteps = steps,
             lastWorkspace = prefs[Keys.lastWorkspace]?.takeIf { it.isNotBlank() } ?: defaults.lastWorkspace,
+            maxAutoRisk = autoRisk,
         )
     }
 }

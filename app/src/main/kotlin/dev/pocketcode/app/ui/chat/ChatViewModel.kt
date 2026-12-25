@@ -10,6 +10,7 @@ import dev.pocketcode.core.model.ChatMessage
 import dev.pocketcode.core.model.Role
 import dev.pocketcode.core.model.ToolCall
 import dev.pocketcode.core.tools.TodoItem
+import dev.pocketcode.core.tools.ToolRisk
 import java.io.File
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.SharingStarted
@@ -54,6 +55,7 @@ data class ChatUiState(
     val running: Boolean = false,
     val runningInOtherSession: Boolean = false,
     val pendingApproval: ToolCall? = null,
+    val pendingApprovalRisk: ToolRisk? = null,
     val notice: String? = null,
     val error: String? = null,
 ) {
@@ -176,6 +178,7 @@ class ChatViewModel(
             running = own && runnerState.running,
             runningInOtherSession = runnerState.running && !own,
             pendingApproval = if (own) runnerState.pendingApproval else null,
+            pendingApprovalRisk = if (own) runnerState.pendingRisk else null,
             notice = if (own) runnerState.notice else null,
             error = if (own) runnerState.error else null,
         )

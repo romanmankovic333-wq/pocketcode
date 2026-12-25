@@ -14,6 +14,8 @@ data class ProviderConfig(
     val echoReasoning: Boolean = false,
     /** JSON-объект, ключи которого добавляются в корень запроса, например {"provider":{"only":["x"]}}. */
     val extraBodyJson: String? = null,
+    /** Модель принимает изображения в content parts. */
+    val vision: Boolean = false,
 )
 
 enum class ApprovalMode { ASK, AUTO }

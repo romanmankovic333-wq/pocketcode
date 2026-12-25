@@ -13,6 +13,7 @@ import dev.pocketcode.core.tools.Tool
 import dev.pocketcode.core.tools.ToolContext
 import dev.pocketcode.core.tools.ToolRegistry
 import dev.pocketcode.core.tools.ToolResult
+import dev.pocketcode.core.tools.ToolRisk
 import dev.pocketcode.core.tools.ToolSpec
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -61,8 +62,10 @@ class AgentRunnerTest {
     private class TestTool(
         name: String,
         override val readOnly: Boolean,
+        risk: ToolRisk? = null,
         private val action: suspend () -> ToolResult = { ToolResult("ok") },
     ) : Tool {
+        override val risk: ToolRisk = risk ?: if (readOnly) ToolRisk.READ_ONLY else ToolRisk.WRITE
         override val spec = ToolSpec(name, "test", JsonObject(emptyMap()))
         var executed = 0
 
@@ -79,15 +82,19 @@ class AgentRunnerTest {
         model = "test-model",
     )
 
-    private fun defaultConfig(approvalMode: ApprovalMode = ApprovalMode.ASK, maxSteps: Int = 50) =
-        RunConfigSource {
-            RunConfig(
-                provider = provider(),
-                apiKey = "sk-test",
-                approvalMode = approvalMode,
-                maxSteps = maxSteps,
-            )
-        }
+    private fun defaultConfig(
+        approvalMode: ApprovalMode = ApprovalMode.ASK,
+        maxSteps: Int = 50,
+        maxAutoRisk: ToolRisk = ToolRisk.WRITE,
+    ) = RunConfigSource {
+        RunConfig(
+            provider = provider(),
+            apiKey = "sk-test",
+            approvalMode = approvalMode,
+            maxSteps = maxSteps,
+            maxAutoRisk = maxAutoRisk,
+        )
+    }
 
     private fun createRunner(
         client: LlmClient,
@@ -102,7 +109,16 @@ class AgentRunnerTest {
         val now: () -> Long = { time++ }
         val newId: () -> String = { "id_${id++}" }
         val loop = AgentLoop(client, registry, now, newId)
-        return AgentRunner(loop, store, config, scope, now, newId, onStart)
+        return AgentRunner(
+            loop = loop,
+            store = store,
+            config = config,
+            scope = scope,
+            now = now,
+            newId = newId,
+            onStart = onStart,
+            riskOf = { call -> registry.riskOf(call) },
+        )
     }
 
     @Test
@@ -342,6 +358,138 @@ class AgentRunnerTest {
             assertEquals(1, tool.executed)
             assertEquals(null, runner.state.value.pendingApproval)
             assertFalse(runner.state.value.running)
+        }
+    }
+
+    @Test
+    fun auto_mode_shell_asks_when_max_auto_risk_is_write() {
+        runTest {
+            val store = MemoryChatStore(temp.root.absolutePath)
+            val call = ToolCall("c1", "shell", "{\"command\":\"ls\"}")
+            val client = FakeLlmClient(
+                listOf(
+                    FakeResponse.Success(toolCalls = listOf(call)),
+                    FakeResponse.Success(text = "готово"),
+                ),
+            )
+            val tool = TestTool("shell", readOnly = false, risk = ToolRisk.SHELL)
+            val runner = createRunner(
+                client = client,
+                store = store,
+                scope = this,
+                registry = ToolRegistry(listOf(tool)),
+                config = defaultConfig(approvalMode = ApprovalMode.AUTO, maxAutoRisk = ToolRisk.WRITE),
+            )
+
+            runner.start("s1", "выполни")
+            runCurrent()
+
+            assertEquals(call, runner.state.value.pendingApproval)
+            assertEquals(ToolRisk.SHELL, runner.state.value.pendingRisk)
+            assertEquals(0, tool.executed)
+
+            runner.resolveApproval("c1", true)
+            advanceUntilIdle()
+            assertEquals(1, tool.executed)
+            assertEquals(null, runner.state.value.pendingApproval)
+            assertEquals(null, runner.state.value.pendingRisk)
+        }
+    }
+
+    @Test
+    fun auto_mode_shell_runs_when_max_auto_risk_is_shell() {
+        runTest {
+            val store = MemoryChatStore(temp.root.absolutePath)
+            val call = ToolCall("c1", "shell", "{\"command\":\"ls\"}")
+            val client = FakeLlmClient(
+                listOf(
+                    FakeResponse.Success(toolCalls = listOf(call)),
+                    FakeResponse.Success(text = "готово"),
+                ),
+            )
+            val tool = TestTool("shell", readOnly = false, risk = ToolRisk.SHELL)
+            val runner = createRunner(
+                client = client,
+                store = store,
+                scope = this,
+                registry = ToolRegistry(listOf(tool)),
+                config = defaultConfig(approvalMode = ApprovalMode.AUTO, maxAutoRisk = ToolRisk.SHELL),
+            )
+
+            runner.start("s1", "выполни")
+            advanceUntilIdle()
+
+            assertEquals(1, tool.executed)
+            assertEquals(null, runner.state.value.pendingApproval)
+        }
+    }
+
+    @Test
+    fun auto_mode_self_modify_always_asks_even_with_shell_max() {
+        runTest {
+            val store = MemoryChatStore(temp.root.absolutePath)
+            val call = ToolCall("c1", "build_self", "{}")
+            val client = FakeLlmClient(
+                listOf(
+                    FakeResponse.Success(toolCalls = listOf(call)),
+                    FakeResponse.Success(text = "продолжаю"),
+                ),
+            )
+            val tool = TestTool("build_self", readOnly = false, risk = ToolRisk.SELF_MODIFY)
+            val runner = createRunner(
+                client = client,
+                store = store,
+                scope = this,
+                registry = ToolRegistry(listOf(tool)),
+                config = defaultConfig(approvalMode = ApprovalMode.AUTO, maxAutoRisk = ToolRisk.SHELL),
+            )
+
+            runner.start("s1", "собери")
+            runCurrent()
+
+            assertEquals(call, runner.state.value.pendingApproval)
+            assertEquals(ToolRisk.SELF_MODIFY, runner.state.value.pendingRisk)
+            assertEquals(0, tool.executed)
+
+            runner.resolveApproval("c1", false)
+            advanceUntilIdle()
+            assertEquals(0, tool.executed)
+            val toolMessage = store.messages("s1").first { it.role == Role.TOOL }
+            assertTrue(toolMessage.isError)
+            assertEquals("Пользователь отклонил действие", toolMessage.content)
+        }
+    }
+
+    @Test
+    fun auto_mode_pkg_install_always_asks() {
+        runTest {
+            val store = MemoryChatStore(temp.root.absolutePath)
+            val call = ToolCall("c1", "termux_run", "{\"command\":\"pkg install git\"}")
+            val client = FakeLlmClient(
+                listOf(
+                    FakeResponse.Success(toolCalls = listOf(call)),
+                    FakeResponse.Success(text = "продолжаю"),
+                ),
+            )
+            val tool = TestTool("termux_run", readOnly = false, risk = ToolRisk.SHELL)
+            val runner = createRunner(
+                client = client,
+                store = store,
+                scope = this,
+                registry = ToolRegistry(listOf(tool)),
+                config = defaultConfig(approvalMode = ApprovalMode.AUTO, maxAutoRisk = ToolRisk.SHELL),
+            )
+
+            runner.start("s1", "установи git")
+            runCurrent()
+
+            assertEquals(call, runner.state.value.pendingApproval)
+            assertEquals(ToolRisk.TERMUX_ADMIN, runner.state.value.pendingRisk)
+            assertEquals(0, tool.executed)
+
+            runner.resolveApproval("c1", false)
+            advanceUntilIdle()
+            assertEquals(0, tool.executed)
         }
     }
 

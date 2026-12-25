@@ -9,6 +9,7 @@ import dev.pocketcode.core.model.Role
 import dev.pocketcode.core.model.ToolCall
 import dev.pocketcode.core.tools.TodoItem
 import dev.pocketcode.core.tools.ToolRegistry
+import dev.pocketcode.core.tools.ToolRisk
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
@@ -32,6 +33,8 @@ data class RunConfig(
     val apiKey: String,
     val approvalMode: ApprovalMode,
     val maxSteps: Int,
+    /** Максимальный риск, который AUTO одобряет без вопроса. Высокие риски всегда вручную. */
+    val maxAutoRisk: ToolRisk = ToolRisk.WRITE,
 )
 
 interface ChatStore {
@@ -53,6 +56,7 @@ data class RunState(
     val liveReasoning: String = "",
     val activeTools: List<ToolCall> = emptyList(),
     val pendingApproval: ToolCall? = null,
+    val pendingRisk: ToolRisk? = null,
     val notice: String? = null,
     val error: String? = null,
 )
@@ -65,6 +69,8 @@ class AgentRunner(
     private val now: () -> Long,
     private val newId: () -> String,
     private val onStart: () -> Unit,
+    private val riskOf: (ToolCall) -> ToolRisk = { ToolRisk.WRITE },
+    private val policy: ApprovalPolicy = ApprovalPolicy(),
 ) {
     private val _state = MutableStateFlow(RunState())
     val state: StateFlow<RunState> = _state.asStateFlow()
@@ -161,7 +167,7 @@ class AgentRunner(
             )
             loop.run(
                 input = input,
-                gate = { call -> approve(cfg.approvalMode, call) },
+                gate = { call -> approve(cfg.approvalMode, cfg.maxAutoRisk, call) },
                 emit = { event -> handleEvent(sessionId, event) },
             )
         } catch (e: CancellationException) {
@@ -229,14 +235,16 @@ class AgentRunner(
         }
     }
 
-    private suspend fun approve(mode: ApprovalMode, call: ToolCall): Boolean {
-        if (mode == ApprovalMode.AUTO) return true
+    private suspend fun approve(mode: ApprovalMode, maxAutoRisk: ToolRisk, call: ToolCall): Boolean {
+        val baseRisk = riskOf(call)
+        if (!policy.requiresApproval(mode, maxAutoRisk, baseRisk, call.argumentsJson)) return true
+        val risk = policy.effectiveRisk(baseRisk, call.argumentsJson)
         val deferred = CompletableDeferred<Boolean>()
         synchronized(approvalLock) {
             approvalCallId = call.id
             approvalDeferred = deferred
         }
-        _state.update { it.copy(pendingApproval = call) }
+        _state.update { it.copy(pendingApproval = call, pendingRisk = risk) }
         return try {
             deferred.await()
         } finally {
@@ -247,7 +255,11 @@ class AgentRunner(
                 }
             }
             _state.update { current ->
-                if (current.pendingApproval?.id == call.id) current.copy(pendingApproval = null) else current
+                if (current.pendingApproval?.id == call.id) {
+                    current.copy(pendingApproval = null, pendingRisk = null)
+                } else {
+                    current
+                }
             }
         }
     }
@@ -275,6 +287,7 @@ class AgentRunner(
                 liveReasoning = "",
                 activeTools = emptyList(),
                 pendingApproval = null,
+                pendingRisk = null,
             )
         }
     }

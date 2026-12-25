@@ -8,6 +8,7 @@ import androidx.room.Room
 import dev.pocketcode.app.data.ChatRepository
 import dev.pocketcode.app.data.ProviderRepository
 import dev.pocketcode.app.data.db.AppDatabase
+import dev.pocketcode.app.data.db.DatabaseBackup
 import dev.pocketcode.app.data.settings.KeyCipher
 import dev.pocketcode.app.data.settings.SettingsStore
 import dev.pocketcode.app.service.AgentService
@@ -16,6 +17,7 @@ import dev.pocketcode.core.agent.AgentRunner
 import dev.pocketcode.core.llm.LlmClient
 import dev.pocketcode.core.llm.OpenAiClient
 import dev.pocketcode.core.tools.ToolRegistry
+import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -31,8 +33,18 @@ class AppContainer(context: Context) {
 
     val scope: CoroutineScope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
 
+    val databaseBackup: DatabaseBackup by lazy {
+        DatabaseBackup(
+            dbFile = appContext.getDatabasePath("pocketcode.db"),
+            backupDir = File(appContext.filesDir, "backups"),
+        )
+    }
+
     val database: AppDatabase by lazy {
-        Room.databaseBuilder(appContext, AppDatabase::class.java, "pocketcode.db").build()
+        runCatching { databaseBackup.backupIfNeeded(AppDatabase.VERSION) }
+        Room.databaseBuilder(appContext, AppDatabase::class.java, "pocketcode.db")
+            .addMigrations(AppDatabase.MIGRATION_1_2)
+            .build()
     }
 
     val keyCipher: KeyCipher by lazy { KeyCipher() }
@@ -51,12 +63,14 @@ class AppContainer(context: Context) {
 
     val llmClient: LlmClient by lazy { OpenAiClient(okHttpClient) }
 
+    val toolRegistry: ToolRegistry by lazy { ToolRegistry.default() }
+
     val agentRunner: AgentRunner by lazy {
         val now = { System.currentTimeMillis() }
         val newId = { UUID.randomUUID().toString() }
         val loop = AgentLoop(
             llm = llmClient,
-            tools = ToolRegistry.default(),
+            tools = toolRegistry,
             now = now,
             newId = newId,
         )
@@ -73,6 +87,7 @@ class AppContainer(context: Context) {
                     Intent(appContext, AgentService::class.java),
                 )
             },
+            riskOf = { call -> toolRegistry.riskOf(call) },
         )
     }
 }

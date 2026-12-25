@@ -11,6 +11,7 @@ import dev.pocketcode.app.data.settings.SettingsStore
 import dev.pocketcode.app.ui.hasFileAccess
 import dev.pocketcode.core.model.ApprovalMode
 import dev.pocketcode.core.model.ProviderConfig
+import dev.pocketcode.core.tools.ToolRisk
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -22,6 +23,7 @@ data class SettingsUiState(
     val providers: List<ProviderConfig> = emptyList(),
     val activeProviderId: String? = null,
     val approvalMode: ApprovalMode = ApprovalMode.ASK,
+    val maxAutoRisk: ToolRisk = ToolRisk.WRITE,
     val maxSteps: Int = 50,
     val hasFileAccess: Boolean = false,
     val notificationsEnabled: Boolean = true,
@@ -53,6 +55,7 @@ class SettingsViewModel(
             providers = providers,
             activeProviderId = settings.activeProviderId,
             approvalMode = settings.approvalMode,
+            maxAutoRisk = settings.maxAutoRisk,
             maxSteps = settings.maxSteps,
             hasFileAccess = system.hasFileAccess,
             notificationsEnabled = system.notificationsEnabled,
@@ -101,6 +104,13 @@ class SettingsViewModel(
     fun setApprovalMode(mode: ApprovalMode) {
         viewModelScope.launch {
             settingsStore.update { it.copy(approvalMode = mode) }
+        }
+    }
+
+    fun setMaxAutoRisk(risk: ToolRisk) {
+        val safe = if (risk == ToolRisk.SHELL) ToolRisk.SHELL else ToolRisk.WRITE
+        viewModelScope.launch {
+            settingsStore.update { it.copy(maxAutoRisk = safe) }
         }
     }
 

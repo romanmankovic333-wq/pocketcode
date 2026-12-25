@@ -105,6 +105,7 @@ class ProviderRepository(
             apiKey = apiKey,
             approvalMode = settings.approvalMode,
             maxSteps = settings.maxSteps,
+            maxAutoRisk = settings.maxAutoRisk,
         )
     }
 }

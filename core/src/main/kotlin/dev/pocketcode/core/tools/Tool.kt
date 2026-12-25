@@ -26,5 +26,9 @@ interface Tool {
     /** true: не требует подтверждения и может идти параллельно с другими readOnly. */
     val readOnly: Boolean
 
+    /** Уровень риска для политики подтверждений. */
+    val risk: ToolRisk
+        get() = if (readOnly) ToolRisk.READ_ONLY else ToolRisk.WRITE
+
     suspend fun execute(args: JsonObject, context: ToolContext): ToolResult
 }

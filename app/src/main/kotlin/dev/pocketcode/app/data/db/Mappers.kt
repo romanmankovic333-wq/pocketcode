@@ -73,6 +73,7 @@ fun ProviderEntity.toModel(): ProviderConfig = ProviderConfig(
     parallelToolCalls = parallelToolCalls,
     echoReasoning = echoReasoning,
     extraBodyJson = extraBodyJson,
+    vision = vision,
 )
 
 fun ProviderConfig.toEntity(apiKeyEncrypted: String?): ProviderEntity = ProviderEntity(
@@ -87,4 +88,5 @@ fun ProviderConfig.toEntity(apiKeyEncrypted: String?): ProviderEntity = Provider
     echoReasoning = echoReasoning,
     extraBodyJson = extraBodyJson,
     apiKeyEncrypted = apiKeyEncrypted,
+    vision = vision,
 )

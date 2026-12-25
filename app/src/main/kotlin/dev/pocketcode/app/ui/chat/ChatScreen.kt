@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.pocketcode.app.R
 import dev.pocketcode.core.tools.TodoStatus
+import dev.pocketcode.core.tools.ToolRisk
 import kotlinx.coroutines.launch
 
 @Composable
@@ -247,6 +248,7 @@ fun ChatScreen(
             uiState.pendingApproval?.let { call ->
                 ApprovalPanel(
                     toolName = call.name,
+                    risk = uiState.pendingApprovalRisk,
                     argument = primaryArgument(call.argumentsJson),
                     onDeny = { onAction(ChatAction.Deny(call.id)) },
                     onApprove = { onAction(ChatAction.Approve(call.id)) },
@@ -343,8 +345,19 @@ private fun PlanSection(todos: List<dev.pocketcode.core.tools.TodoItem>) {
 }
 
 @Composable
+private fun riskLabel(risk: ToolRisk?): String = when (risk) {
+    ToolRisk.READ_ONLY -> stringResource(R.string.risk_read_only)
+    ToolRisk.WRITE -> stringResource(R.string.risk_write)
+    ToolRisk.SHELL -> stringResource(R.string.risk_shell)
+    ToolRisk.TERMUX_ADMIN -> stringResource(R.string.risk_termux_admin)
+    ToolRisk.SELF_MODIFY -> stringResource(R.string.risk_self_modify)
+    null -> stringResource(R.string.risk_write)
+}
+
+@Composable
 private fun ApprovalPanel(
     toolName: String,
+    risk: ToolRisk?,
     argument: String,
     onDeny: () -> Unit,
     onApprove: () -> Unit,
@@ -359,6 +372,17 @@ private fun ApprovalPanel(
             text = stringResource(R.string.approval_request_title, toolName),
             style = MaterialTheme.typography.titleSmall,
         )
+        Text(
+            text = stringResource(R.string.approval_risk_line, riskLabel(risk)),
+            style = MaterialTheme.typography.labelMedium,
+        )
+        if (risk == ToolRisk.TERMUX_ADMIN || risk == ToolRisk.SELF_MODIFY) {
+            Text(
+                text = stringResource(R.string.approval_high_risk_warning),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
         Spacer(Modifier.heightIn(min = 4.dp))
         Box(
             modifier = Modifier

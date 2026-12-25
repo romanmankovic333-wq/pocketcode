@@ -46,6 +46,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.pocketcode.app.R
 import dev.pocketcode.app.ui.rememberRequestFileAccess
 import dev.pocketcode.core.model.ApprovalMode
+import dev.pocketcode.core.tools.ToolRisk
 
 @Composable
 fun SettingsScreen(
@@ -181,6 +182,35 @@ fun SettingsScreen(
                     text = stringResource(R.string.approval_auto_warning),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
+                )
+            }
+            item {
+                Text(
+                    text = stringResource(R.string.settings_max_auto_risk),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = uiState.maxAutoRisk == ToolRisk.WRITE,
+                        onClick = { viewModel.setMaxAutoRisk(ToolRisk.WRITE) },
+                        label = { Text(stringResource(R.string.risk_write)) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    )
+                    FilterChip(
+                        selected = uiState.maxAutoRisk == ToolRisk.SHELL,
+                        onClick = { viewModel.setMaxAutoRisk(ToolRisk.SHELL) },
+                        label = { Text(stringResource(R.string.risk_shell)) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    )
+                }
+            }
+            item {
+                Text(
+                    text = stringResource(R.string.settings_high_risk_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 

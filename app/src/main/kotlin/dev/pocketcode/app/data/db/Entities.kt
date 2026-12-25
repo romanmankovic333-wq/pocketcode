@@ -1,5 +1,6 @@
 package dev.pocketcode.app.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -19,6 +20,7 @@ data class ProviderEntity(
     val extraBodyJson: String?,
     /** base64(iv + шифртекст), AES-GCM, ключ в Android Keystore. */
     val apiKeyEncrypted: String?,
+    @ColumnInfo(defaultValue = "0") val vision: Boolean = false,
 )
 
 @Entity(tableName = "sessions", indices = [Index("updatedAt")])

@@ -12,6 +12,7 @@ import dev.pocketcode.core.tools.TodoItem
 import dev.pocketcode.core.tools.ToolContext
 import dev.pocketcode.core.tools.ToolRegistry
 import dev.pocketcode.core.tools.ToolResult
+import dev.pocketcode.core.tools.ToolRisk
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -165,7 +166,7 @@ class AgentLoop(
         gate: ApprovalGate,
         emit: suspend (AgentEvent) -> Unit,
     ): List<ToolResult> {
-        val allReadOnly = calls.all { tools.isReadOnly(it.name) }
+        val allReadOnly = calls.all { isReadOnlyCall(it) }
         if (allReadOnly) {
             for (call in calls) emit(AgentEvent.ToolStarted(call))
             return coroutineScope {
@@ -177,7 +178,7 @@ class AgentLoop(
 
         val results = mutableListOf<ToolResult>()
         for (call in calls) {
-            val readOnly = tools.isReadOnly(call.name)
+            val readOnly = isReadOnlyCall(call)
             emit(AgentEvent.ToolStarted(call))
             val result = if (!readOnly) {
                 val approved = gate.approve(call)
@@ -193,6 +194,9 @@ class AgentLoop(
         }
         return results
     }
+
+    private fun isReadOnlyCall(call: ToolCall): Boolean =
+        tools.isReadOnly(call.name) && tools.riskOf(call) == ToolRisk.READ_ONLY
 
     private companion object {
         const val MAX_RETRIES = 3

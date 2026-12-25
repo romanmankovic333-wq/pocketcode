@@ -108,6 +108,7 @@ class MappersTest {
             parallelToolCalls = false,
             echoReasoning = true,
             extraBodyJson = """{"provider":{"only":["x"]}}""",
+            vision = true,
         )
         val entity = config.toEntity("encrypted-key")
         assertEquals("encrypted-key", entity.apiKeyEncrypted)

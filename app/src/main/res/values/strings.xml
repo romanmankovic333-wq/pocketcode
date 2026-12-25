@@ -57,7 +57,9 @@
     <string name="settings_approval">Режим подтверждений</string>
     <string name="approval_ask">Спрашивать (ASK)</string>
     <string name="approval_auto">Автоматически (AUTO)</string>
-    <string name="approval_auto_warning">В режиме AUTO агент без подтверждения изменяет файлы и выполняет shell-команды.</string>
+    <string name="approval_auto_warning">В режиме AUTO агент сам выполняет действия до выбранного уровня риска. Высокий риск всегда спрашивается вручную.</string>
+    <string name="settings_max_auto_risk">Максимальный авториск в AUTO</string>
+    <string name="settings_high_risk_note">Администрирование Termux, установка пакетов и самосборка всегда требуют подтверждения.</string>
     <string name="settings_max_steps">Предел шагов (1–200)</string>
     <string name="settings_file_access">Доступ к файлам</string>
     <string name="settings_notifications">Уведомления</string>
@@ -121,6 +123,13 @@
     <string name="approve">Разрешить</string>
     <string name="deny">Отклонить</string>
     <string name="approval_request_title">Подтвердите действие: %1$s</string>
+    <string name="approval_risk_line">Уровень риска: %1$s</string>
+    <string name="approval_high_risk_warning">Опасное действие. Проверьте аргументы перед разрешением.</string>
+    <string name="risk_read_only">Только чтение</string>
+    <string name="risk_write">Запись файлов (WRITE)</string>
+    <string name="risk_shell">Shell-команда (SHELL)</string>
+    <string name="risk_termux_admin">Администрирование Termux</string>
+    <string name="risk_self_modify">Изменение приложения</string>
     <string name="input_placeholder">Сообщение…</string>
     <string name="running_in_other_chat">В другом чате уже идёт запуск агента</string>
     <string name="scroll_down">Вниз</string>

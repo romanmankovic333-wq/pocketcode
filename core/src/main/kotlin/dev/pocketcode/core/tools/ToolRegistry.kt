@@ -24,6 +24,8 @@ class ToolRegistry(tools: List<Tool>) {
 
     fun isReadOnly(name: String): Boolean = byName[name]?.readOnly ?: true
 
+    fun riskOf(call: ToolCall): ToolRisk = byName[call.name]?.risk ?: ToolRisk.READ_ONLY
+
     suspend fun execute(call: ToolCall, context: ToolContext): ToolResult {
         val tool = byName[call.name] ?: return ToolResult(
             output = "Неизвестный инструмент: ${call.name}. Доступные: ${byName.keys.sorted().joinToString(", ")}",

@@ -84,6 +84,8 @@ internal class ShellTool : Tool {
 
     override val readOnly = false
 
+    override val risk = ToolRisk.SHELL
+
     override suspend fun execute(args: JsonObject, context: ToolContext): ToolResult {
         val command = args.requiredString("command")
         val requestedTimeout = args.optionalInt("timeout_seconds") ?: 60
