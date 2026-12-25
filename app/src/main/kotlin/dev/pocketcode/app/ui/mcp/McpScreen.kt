@@ -183,7 +183,7 @@ fun McpScreen(
                             },
                             label = { Text(stringResource(R.string.mcp_command)) },
                             supportingText = { Text(stringResource(R.string.mcp_command_hint)) },
-                            minLines = 2,
+                            singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
                     } else {

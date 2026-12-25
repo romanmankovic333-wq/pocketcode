@@ -33,6 +33,19 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 
+fun normalizeStdioCommand(raw: String?): String {
+    val lines = raw.orEmpty().replace("\r", "").split('\n').map { it.trim() }.filter { it.isNotEmpty() }
+    if (lines.isEmpty()) return ""
+    val out = StringBuilder(lines.first())
+    for (i in 1 until lines.size) {
+        val prev = lines[i - 1]
+        val glue = prev.endsWith("/") || prev.endsWith("\\") || prev.endsWith("-") || prev.endsWith("=")
+        if (!glue) out.append(' ')
+        out.append(lines[i])
+    }
+    return out.toString().trim()
+}
+
 class StdioMcpClient(
     private val config: McpServerConfig,
     private val executor: TermuxExecutor,
@@ -56,10 +69,7 @@ class StdioMcpClient(
     override suspend fun initialize() {
         initMutex.withLock {
             if (initialized) return
-            val serverCommand = config.command
-                ?.replace(Regex("\\s*\\r?\\n\\s*"), " ")
-                ?.trim()
-                .orEmpty()
+            val serverCommand = normalizeStdioCommand(config.command)
             if (serverCommand.isEmpty()) throw McpException("Не указана команда STDIO MCP-сервера")
             withContext(Dispatchers.IO) {
                 if (!bridgeDir.exists() && !bridgeDir.mkdirs()) {

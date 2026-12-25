@@ -53,9 +53,7 @@ class McpRepository(
         val cleanName = name.trim()
         if (cleanName.isEmpty()) throw IllegalArgumentException("Укажите название сервера")
         val cleanCommand = if (transport == McpTransport.STDIO) {
-            command?.replace(Regex("\\s*\\r?\\n\\s*"), " ")
-                ?.trim()
-                ?.takeIf { it.isNotEmpty() }
+            normalizeStdioCommand(command).takeIf { it.isNotEmpty() }
                 ?: throw IllegalArgumentException("Укажите команду запуска сервера в Termux")
         } else {
             null
