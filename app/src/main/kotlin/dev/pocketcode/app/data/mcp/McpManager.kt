@@ -1,11 +1,14 @@
 package dev.pocketcode.app.data.mcp
 
+import dev.pocketcode.app.service.TermuxBridge
 import dev.pocketcode.core.mcp.HttpMcpClient
 import dev.pocketcode.core.mcp.McpClient
 import dev.pocketcode.core.mcp.McpToolAdapter
 import dev.pocketcode.core.mcp.McpToolInfo
+import dev.pocketcode.core.mcp.McpTransport
 import dev.pocketcode.core.tools.Tool
 import dev.pocketcode.core.tools.ToolRegistry
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,6 +28,8 @@ class McpManager(
     private val repository: McpRepository,
     private val okHttpClient: OkHttpClient,
     private val registry: ToolRegistry,
+    private val termuxBridge: TermuxBridge,
+    private val bridgeDir: File,
 ) {
     private val mutex = Mutex()
     private val clients = ConcurrentHashMap<String, McpClient>()
@@ -40,7 +45,7 @@ class McpManager(
             val adapters = mutableListOf<Tool>()
             for (config in configs) {
                 _statuses.update { it + (config.id to McpServerStatus(loading = true)) }
-                val client = HttpMcpClient(config, okHttpClient)
+                val client = createClient(config)
                 try {
                     client.initialize()
                     val tools = client.listTools()
@@ -65,7 +70,7 @@ class McpManager(
             ?: return McpServerStatus(error = "Сервер не найден")
         val status = mutex.withLock {
             _statuses.update { it + (id to McpServerStatus(loading = true)) }
-            val client = HttpMcpClient(config, okHttpClient)
+            val client = createClient(config)
             val result = try {
                 client.initialize()
                 val tools = client.listTools()
@@ -81,8 +86,15 @@ class McpManager(
         return status
     }
 
-    private fun closeAll() {
-        clients.values.forEach { runCatching { it.close() } }
+    private fun createClient(config: dev.pocketcode.core.mcp.McpServerConfig): McpClient =
+        if (config.transport == McpTransport.STDIO) {
+            StdioMcpClient(config, termuxBridge, bridgeDir)
+        } else {
+            HttpMcpClient(config, okHttpClient)
+        }
+
+    private suspend fun closeAll() {
+        clients.values.forEach { client -> runCatching { client.close() } }
         clients.clear()
     }
 }

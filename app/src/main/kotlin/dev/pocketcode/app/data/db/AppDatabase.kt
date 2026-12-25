@@ -7,7 +7,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [ProviderEntity::class, SessionEntity::class, MessageEntity::class, McpServerEntity::class],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -16,7 +16,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun mcpDao(): McpDao
 
     companion object {
-        const val VERSION = 4
+        const val VERSION = 5
 
         /** v2: флаг vision у провайдера. */
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -42,6 +42,13 @@ abstract class AppDatabase : RoomDatabase() {
                         "`enabled` INTEGER NOT NULL, `timeoutSeconds` INTEGER NOT NULL, " +
                         "`risk` TEXT NOT NULL, PRIMARY KEY(`id`))",
                 )
+            }
+        }
+
+        /** v5: команда для STDIO MCP. */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE mcp_servers ADD COLUMN command TEXT")
             }
         }
     }

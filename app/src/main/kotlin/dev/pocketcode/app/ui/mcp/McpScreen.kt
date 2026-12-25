@@ -39,6 +39,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.pocketcode.app.R
 import dev.pocketcode.app.data.mcp.McpServerStatus
 import dev.pocketcode.app.data.mcp.McpServerUi
+import dev.pocketcode.core.mcp.McpTransport
 import dev.pocketcode.core.tools.ToolRisk
 
 @Composable
@@ -148,39 +149,78 @@ fun McpScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    OutlinedTextField(
-                        value = edit.url,
-                        onValueChange = { value ->
-                            viewModel.updateEditing { it.copy(url = value, error = null) }
-                        },
-                        label = { Text(stringResource(R.string.mcp_url)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
+                    Text(
+                        text = stringResource(R.string.mcp_transport),
+                        style = MaterialTheme.typography.labelLarge,
                     )
-                    OutlinedTextField(
-                        value = edit.authHeader,
-                        onValueChange = { value ->
-                            viewModel.updateEditing { it.copy(authHeader = value) }
-                        },
-                        label = { Text(stringResource(R.string.mcp_auth_header)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    OutlinedTextField(
-                        value = edit.tokenInput.orEmpty(),
-                        onValueChange = { value ->
-                            viewModel.updateEditing { it.copy(tokenInput = value) }
-                        },
-                        label = { Text(stringResource(R.string.mcp_token)) },
-                        visualTransformation = PasswordVisualTransformation(),
-                        supportingText = if (edit.hasToken && edit.tokenInput == null) {
-                            { Text(stringResource(R.string.mcp_token_hint)) }
-                        } else {
-                            null
-                        },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = edit.transport == McpTransport.HTTP_SSE,
+                            onClick = {
+                                viewModel.updateEditing {
+                                    it.copy(transport = McpTransport.HTTP_SSE, error = null)
+                                }
+                            },
+                            label = { Text(stringResource(R.string.mcp_transport_http)) },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        )
+                        FilterChip(
+                            selected = edit.transport == McpTransport.STDIO,
+                            onClick = {
+                                viewModel.updateEditing {
+                                    it.copy(transport = McpTransport.STDIO, error = null)
+                                }
+                            },
+                            label = { Text(stringResource(R.string.mcp_transport_stdio)) },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        )
+                    }
+                    if (edit.transport == McpTransport.STDIO) {
+                        OutlinedTextField(
+                            value = edit.command,
+                            onValueChange = { value ->
+                                viewModel.updateEditing { it.copy(command = value, error = null) }
+                            },
+                            label = { Text(stringResource(R.string.mcp_command)) },
+                            supportingText = { Text(stringResource(R.string.mcp_command_hint)) },
+                            minLines = 2,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    } else {
+                        OutlinedTextField(
+                            value = edit.url,
+                            onValueChange = { value ->
+                                viewModel.updateEditing { it.copy(url = value, error = null) }
+                            },
+                            label = { Text(stringResource(R.string.mcp_url)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        OutlinedTextField(
+                            value = edit.authHeader,
+                            onValueChange = { value ->
+                                viewModel.updateEditing { it.copy(authHeader = value) }
+                            },
+                            label = { Text(stringResource(R.string.mcp_auth_header)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        OutlinedTextField(
+                            value = edit.tokenInput.orEmpty(),
+                            onValueChange = { value ->
+                                viewModel.updateEditing { it.copy(tokenInput = value) }
+                            },
+                            label = { Text(stringResource(R.string.mcp_token)) },
+                            visualTransformation = PasswordVisualTransformation(),
+                            supportingText = if (edit.hasToken && edit.tokenInput == null) {
+                                { Text(stringResource(R.string.mcp_token_hint)) }
+                            } else {
+                                null
+                            },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable {
                             viewModel.updateEditing { it.copy(enabled = !it.enabled) }
@@ -253,7 +293,11 @@ private fun ServerCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(text = server.name, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    text = server.url,
+                    text = if (server.transport == McpTransport.STDIO) {
+                        stringResource(R.string.mcp_stdio_command, server.command.orEmpty())
+                    } else {
+                        server.url
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -262,6 +306,12 @@ private fun ServerCard(
         }
         Text(
             text = stringResource(
+                if (server.transport == McpTransport.STDIO) {
+                    R.string.mcp_transport_stdio
+                } else {
+                    R.string.mcp_transport_http
+                },
+            ) + " · " + stringResource(
                 if (server.risk == ToolRisk.SHELL) R.string.risk_shell else R.string.risk_write,
             ) + " · " + stringResource(
                 if (server.hasToken) R.string.mcp_token_set else R.string.mcp_no_token,

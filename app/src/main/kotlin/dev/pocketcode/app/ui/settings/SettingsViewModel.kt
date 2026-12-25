@@ -2,6 +2,7 @@ package dev.pocketcode.app.ui.settings
 
 import android.content.Context
 import android.os.Build
+import android.os.Environment
 import android.os.PowerManager
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.ViewModel
@@ -13,6 +14,8 @@ import dev.pocketcode.app.ui.hasFileAccess
 import dev.pocketcode.core.model.ApprovalMode
 import dev.pocketcode.core.model.ProviderConfig
 import dev.pocketcode.core.tools.ToolRisk
+import java.io.File
+import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -133,6 +136,35 @@ class SettingsViewModel(
             termuxStatus.value = "Проверка Termux…"
             val error = runCatching { termuxBridge.check() }.getOrElse { it.message ?: "Ошибка проверки" }
             termuxStatus.value = if (error == null) "Termux доступен (echo ok)" else "Ошибка: $error"
+        }
+    }
+
+    fun installRecommendedPackages() {
+        viewModelScope.launch {
+            termuxStatus.value = "Установка пакетов Termux (git, python, nodejs, ffmpeg, librsvg, imagemagick)…"
+            @Suppress("DEPRECATION")
+            val controlDir = File(
+                Environment.getExternalStorageDirectory(),
+                "PocketCode/.termux-bridge/pkg-${UUID.randomUUID()}",
+            )
+            val result = runCatching {
+                termuxBridge.execute(
+                    command = "pkg install -y git python nodejs ffmpeg librsvg imagemagick",
+                    workdir = "/data/data/com.termux/files/home",
+                    controlDir = controlDir,
+                    timeoutSeconds = 1800,
+                )
+            }.getOrElse { error ->
+                termuxStatus.value = "Ошибка: ${error.message ?: "не удалось запустить установку"}"
+                return@launch
+            }
+            runCatching { controlDir.deleteRecursively() }
+            termuxStatus.value = when {
+                result.error != null -> "Ошибка: ${result.error}"
+                result.timedOut -> "Ошибка: установка пакетов заняла слишком долго"
+                result.exitCode == 0 -> "Пакеты Termux установлены: git, python, nodejs, ffmpeg, librsvg, imagemagick"
+                else -> "Ошибка установки пакетов: exit ${result.exitCode}, ${result.stderr.take(200)}"
+            }
         }
     }
 

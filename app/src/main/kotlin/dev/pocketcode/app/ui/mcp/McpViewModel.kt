@@ -7,6 +7,7 @@ import dev.pocketcode.app.data.mcp.McpManager
 import dev.pocketcode.app.data.mcp.McpRepository
 import dev.pocketcode.app.data.mcp.McpServerStatus
 import dev.pocketcode.app.data.mcp.McpServerUi
+import dev.pocketcode.core.mcp.McpTransport
 import dev.pocketcode.core.tools.ToolRisk
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,6 +27,8 @@ data class McpEditState(
     val enabled: Boolean = true,
     val timeoutSeconds: Int = 30,
     val risk: ToolRisk = ToolRisk.WRITE,
+    val transport: McpTransport = McpTransport.HTTP_SSE,
+    val command: String = "",
     val error: String? = null,
 )
 
@@ -92,6 +95,8 @@ class McpViewModel(
                     enabled = server.enabled,
                     timeoutSeconds = server.timeoutSeconds,
                     risk = server.risk,
+                    transport = server.transport,
+                    command = server.command.orEmpty(),
                 ),
                 error = null,
             )
@@ -119,6 +124,8 @@ class McpViewModel(
                     enabled = edit.enabled,
                     timeoutSeconds = edit.timeoutSeconds,
                     risk = edit.risk,
+                    transport = edit.transport,
+                    command = edit.command,
                 )
                 _uiState.update {
                     it.copy(editing = null, notice = "MCP-сервер сохранён", error = null)

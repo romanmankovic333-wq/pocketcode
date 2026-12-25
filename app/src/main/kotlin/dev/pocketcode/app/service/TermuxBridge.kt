@@ -99,6 +99,43 @@ class TermuxBridge(context: Context) : TermuxExecutor {
         }
     }
 
+    override suspend fun startDetached(command: String, workdir: String, controlDir: File): String? =
+        withContext(Dispatchers.IO) {
+            if (!isTermuxInstalled()) return@withContext "Termux не установлен"
+            try {
+                if (controlDir.exists()) controlDir.deleteRecursively()
+                if (!controlDir.mkdirs()) {
+                    return@withContext "Не удалось создать папку управления Termux: ${controlDir.absolutePath}"
+                }
+            } catch (e: Exception) {
+                return@withContext "Не удалось создать папку управления Termux: ${e.message ?: "ошибка"}"
+            }
+            launchError(
+                TermuxProtocol.BASH_PATH,
+                TermuxProtocol.detachedArguments(command, controlDir),
+                workdir,
+            )?.let { return@withContext it }
+            val codeFile = File(controlDir, "code")
+            var waited = 0
+            while (!codeFile.exists() && waited < 5000) {
+                delay(100)
+                waited += 100
+            }
+            if (!codeFile.exists()) {
+                return@withContext "Termux не запустил фоновый процесс (проверьте allow-external-apps)"
+            }
+            null
+        }
+
+    override suspend fun stopProcessGroup(controlDir: File) = withContext(Dispatchers.IO) {
+        val pid = readPid(controlDir) ?: return@withContext
+        if (pid <= 0) return@withContext
+        sendSignal(pid, "TERM")
+        delay(1000)
+        sendSignal(pid, "KILL")
+        delay(200)
+    }
+
     private fun isTermuxInstalled(): Boolean = try {
         @Suppress("DEPRECATION")
         appContext.packageManager.getPackageInfo(TermuxProtocol.TERMUX_PACKAGE, 0)

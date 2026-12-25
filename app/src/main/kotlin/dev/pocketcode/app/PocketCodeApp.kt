@@ -3,6 +3,7 @@ package dev.pocketcode.app
 import android.app.Application
 import android.content.Context
 import android.content.Intent
+import android.os.Environment
 import androidx.core.content.ContextCompat
 import androidx.room.Room
 import dev.pocketcode.app.data.ChatRepository
@@ -67,6 +68,7 @@ class AppContainer(context: Context) {
                 AppDatabase.MIGRATION_1_2,
                 AppDatabase.MIGRATION_2_3,
                 AppDatabase.MIGRATION_3_4,
+                AppDatabase.MIGRATION_4_5,
             )
             .build()
     }
@@ -112,7 +114,11 @@ class AppContainer(context: Context) {
         )
     }
 
-    val mcpManager: McpManager by lazy { McpManager(mcpRepository, okHttpClient, toolRegistry) }
+    val mcpManager: McpManager by lazy {
+        @Suppress("DEPRECATION")
+        val bridgeDir = File(Environment.getExternalStorageDirectory(), "PocketCode/.pocketcode/termux-mcp")
+        McpManager(mcpRepository, okHttpClient, toolRegistry, termuxBridge, bridgeDir)
+    }
 
     val agentRunner: AgentRunner by lazy {
         val now = { System.currentTimeMillis() }

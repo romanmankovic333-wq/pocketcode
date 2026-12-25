@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -35,6 +36,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -64,6 +68,7 @@ fun SettingsScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    var showPackagesDialog by remember { mutableStateOf(false) }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -234,6 +239,10 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
+                    OutlinedButton(
+                        onClick = { showPackagesDialog = true },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) { Text(stringResource(R.string.termux_recommended_packages)) }
                 }
             }
 
@@ -427,5 +436,28 @@ fun SettingsScreen(
                 )
             }
         }
+    }
+
+    if (showPackagesDialog) {
+        AlertDialog(
+            onDismissRequest = { showPackagesDialog = false },
+            title = { Text(stringResource(R.string.termux_recommended_packages)) },
+            text = {
+                Text(stringResource(R.string.termux_recommended_packages_text))
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showPackagesDialog = false
+                        viewModel.installRecommendedPackages()
+                    },
+                ) { Text(stringResource(R.string.termux_install_packages)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPackagesDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
     }
 }

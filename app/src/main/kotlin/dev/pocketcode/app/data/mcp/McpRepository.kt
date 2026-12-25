@@ -19,6 +19,8 @@ data class McpServerUi(
     val enabled: Boolean,
     val timeoutSeconds: Int,
     val risk: ToolRisk,
+    val transport: McpTransport = McpTransport.HTTP_SSE,
+    val command: String? = null,
 )
 
 class McpRepository(
@@ -45,10 +47,18 @@ class McpRepository(
         enabled: Boolean,
         timeoutSeconds: Int,
         risk: ToolRisk,
+        transport: McpTransport = McpTransport.HTTP_SSE,
+        command: String? = null,
     ) {
         val cleanName = name.trim()
         if (cleanName.isEmpty()) throw IllegalArgumentException("Укажите название сервера")
-        val cleanUrl = validateUrl(url)
+        val cleanCommand = if (transport == McpTransport.STDIO) {
+            command?.trim()?.takeIf { it.isNotEmpty() }
+                ?: throw IllegalArgumentException("Укажите команду запуска сервера в Termux")
+        } else {
+            null
+        }
+        val cleanUrl = if (transport == McpTransport.STDIO) "" else validateUrl(url)
         val existing = dao.get(id)
         val encrypted = when (tokenInput) {
             null -> existing?.tokenEncrypted
@@ -61,12 +71,17 @@ class McpRepository(
                 id = id,
                 name = cleanName,
                 url = cleanUrl,
-                transport = McpTransport.HTTP_SSE.name,
-                authHeader = authHeader?.trim()?.takeIf { it.isNotEmpty() },
-                tokenEncrypted = encrypted,
+                transport = transport.name,
+                authHeader = if (transport == McpTransport.STDIO) {
+                    null
+                } else {
+                    authHeader?.trim()?.takeIf { it.isNotEmpty() }
+                },
+                tokenEncrypted = if (transport == McpTransport.STDIO) null else encrypted,
                 enabled = enabled,
                 timeoutSeconds = timeoutSeconds.coerceIn(5, 300),
                 risk = safeRisk.name,
+                command = cleanCommand,
             ),
         )
     }
@@ -90,6 +105,8 @@ class McpRepository(
         risk = runCatching { ToolRisk.valueOf(risk) }.getOrDefault(ToolRisk.WRITE).let {
             if (it == ToolRisk.SHELL) ToolRisk.SHELL else ToolRisk.WRITE
         },
+        transport = runCatching { McpTransport.valueOf(transport) }.getOrDefault(McpTransport.HTTP_SSE),
+        command = command,
     )
 
     private fun McpServerEntity.toConfig(): McpServerConfig = McpServerConfig(
@@ -104,6 +121,7 @@ class McpRepository(
         risk = runCatching { ToolRisk.valueOf(risk) }.getOrDefault(ToolRisk.WRITE).let {
             if (it == ToolRisk.SHELL) ToolRisk.SHELL else ToolRisk.WRITE
         },
+        command = command,
     )
 
     private fun validateUrl(raw: String): String {

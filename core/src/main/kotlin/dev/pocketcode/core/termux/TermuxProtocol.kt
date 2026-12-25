@@ -24,6 +24,13 @@ interface TermuxExecutor {
 
     /** Проверка моста: null — всё работает, иначе текст ошибки. */
     suspend fun check(): String?
+
+    /** Запуск долгоживущего процесса в Termux (например, stdio-MCP через Python-мост). */
+    suspend fun startDetached(command: String, workdir: String, controlDir: File): String? =
+        "Фоновый запуск через Termux недоступен"
+
+    /** Остановка процесса, запущенного [startDetached]. */
+    suspend fun stopProcessGroup(controlDir: File) {}
 }
 
 object TermuxProtocol {
@@ -56,8 +63,21 @@ object TermuxProtocol {
         mv "${'$'}d/code.tmp" "${'$'}d/code"
     """.trimIndent()
 
+    /** Запускает команду в фоне (setsid), не дожидаясь её завершения; pid пишется в controlDir. */
+    val DETACHED_WRAPPER: String = """
+        d="${'$'}2"
+        mkdir -p "${'$'}d" || exit 1
+        setsid bash -c "${'$'}1" >"${'$'}d/out" 2>"${'$'}d/err" </dev/null &
+        echo ${'$'}! > "${'$'}d/pid"
+        echo 0 > "${'$'}d/code.tmp"
+        mv "${'$'}d/code.tmp" "${'$'}d/code"
+    """.trimIndent()
+
     fun arguments(command: String, controlDir: File): Array<String> =
         arrayOf("-c", WRAPPER, "pocketcode", command, controlDir.absolutePath)
+
+    fun detachedArguments(command: String, controlDir: File): Array<String> =
+        arrayOf("-c", DETACHED_WRAPPER, "pocketcode", command, controlDir.absolutePath)
 
     fun limitOutput(text: String, head: Int = 8000, tail: Int = 22000): String {
         val limit = head + tail

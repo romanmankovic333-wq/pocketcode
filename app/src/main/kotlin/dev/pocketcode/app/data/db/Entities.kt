@@ -49,6 +49,8 @@ data class McpServerEntity(
     val timeoutSeconds: Int,
     /** ToolRisk.name */
     val risk: String,
+    /** Для STDIO: команда запуска сервера в Termux. */
+    val command: String? = null,
 )
 
 @Entity(

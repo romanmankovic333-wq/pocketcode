@@ -3,7 +3,7 @@ package dev.pocketcode.core.mcp
 import dev.pocketcode.core.tools.ToolRisk
 import kotlinx.serialization.json.JsonObject
 
-enum class McpTransport { HTTP_SSE }
+enum class McpTransport { HTTP_SSE, STDIO }
 
 data class McpServerConfig(
     val id: String,
@@ -16,6 +16,8 @@ data class McpServerConfig(
     val enabled: Boolean = true,
     val timeoutSeconds: Int = 30,
     val risk: ToolRisk = ToolRisk.WRITE,
+    /** Для STDIO: команда запуска сервера в Termux. */
+    val command: String? = null,
 )
 
 data class McpToolInfo(
@@ -35,7 +37,7 @@ interface McpClient {
     suspend fun initialize()
     suspend fun listTools(): List<McpToolInfo>
     suspend fun callTool(name: String, arguments: JsonObject): McpCallResult
-    fun close() {
+    suspend fun close() {
         // Соединения HTTP-клиента освобождаются сборщиком мусора; явный close не обязателен.
     }
 }

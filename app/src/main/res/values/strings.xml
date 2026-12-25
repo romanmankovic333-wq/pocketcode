@@ -61,12 +61,21 @@
     <string name="termux_check">Проверить</string>
     <string name="termux_hint">Мост к Termux не проверен. Нужен allow-external-apps = true в ~/.termux/termux.properties.</string>
     <string name="termux_warning">Внимание: termux_run выполняет команды в Termux с полным доступом к его окружению. Каждая команда проходит через подтверждение (обычные — по режиму ASK/AUTO, pkg install и сборка — всегда вручную).</string>
+    <string name="termux_recommended_packages">Рекомендуемые пакеты</string>
+    <string name="termux_recommended_packages_text">Установить в Termux через pkg: git, python, nodejs, ffmpeg, librsvg, imagemagick. Установка займёт время и требует интернета; подтвердите действие кнопкой ниже.</string>
+    <string name="termux_install_packages">Установить пакеты</string>
     <string name="mcp_title">MCP-серверы</string>
     <string name="mcp_add">Добавить MCP-сервер</string>
     <string name="mcp_new_title">Новый MCP-сервер</string>
     <string name="mcp_edit_title">MCP-сервер</string>
     <string name="mcp_name">Название</string>
     <string name="mcp_url">URL (HTTP/SSE endpoint)</string>
+    <string name="mcp_transport">Транспорт</string>
+    <string name="mcp_transport_http">HTTP/SSE</string>
+    <string name="mcp_transport_stdio">STDIO (Termux)</string>
+    <string name="mcp_command">Команда запуска сервера в Termux</string>
+    <string name="mcp_command_hint">Например: python3 /path/server.py или npx -y @modelcontextprotocol/server-everything. Нужны Termux, разрешение RUN_COMMAND и python3.</string>
+    <string name="mcp_stdio_command">Termux: %1$s</string>
     <string name="mcp_auth_header">Заголовок авторизации</string>
     <string name="mcp_token">Токен</string>
     <string name="mcp_token_hint">Токен сохранён; оставьте поле пустым, чтобы не менять</string>
