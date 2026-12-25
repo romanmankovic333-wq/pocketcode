@@ -56,6 +56,11 @@
     <string name="settings_no_providers">Провайдеры не добавлены</string>
     <string name="settings_skills">Скиллы</string>
     <string name="settings_mcp">MCP-серверы</string>
+    <string name="settings_termux">Termux</string>
+    <string name="termux_enabled">Инструмент termux_run включён</string>
+    <string name="termux_check">Проверить</string>
+    <string name="termux_hint">Мост к Termux не проверен. Нужен allow-external-apps = true в ~/.termux/termux.properties.</string>
+    <string name="termux_warning">Внимание: termux_run выполняет команды в Termux с полным доступом к его окружению. Каждая команда проходит через подтверждение (обычные — по режиму ASK/AUTO, pkg install и сборка — всегда вручную).</string>
     <string name="mcp_title">MCP-серверы</string>
     <string name="mcp_add">Добавить MCP-сервер</string>
     <string name="mcp_new_title">Новый MCP-сервер</string>

@@ -27,6 +27,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -169,6 +170,54 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) {
                     Text(stringResource(R.string.settings_mcp))
+                }
+            }
+            item {
+                Column {
+                    Text(
+                        text = stringResource(R.string.settings_termux),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clickable { viewModel.setTermuxEnabled(!uiState.termuxEnabled) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.termux_enabled),
+                            modifier = Modifier.weight(1f),
+                        )
+                        Switch(
+                            checked = uiState.termuxEnabled,
+                            onCheckedChange = viewModel::setTermuxEnabled,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = uiState.termuxStatus ?: stringResource(R.string.termux_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (uiState.termuxStatus?.startsWith("Ошибка") == true) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                        Button(
+                            onClick = viewModel::checkTermux,
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) { Text(stringResource(R.string.termux_check)) }
+                    }
+                    Text(
+                        text = stringResource(R.string.termux_warning),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
                 }
             }
 

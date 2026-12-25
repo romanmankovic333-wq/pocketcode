@@ -18,12 +18,14 @@ import dev.pocketcode.app.data.settings.KeyCipher
 import dev.pocketcode.app.data.settings.SettingsStore
 import dev.pocketcode.app.data.skills.SkillRepository
 import dev.pocketcode.app.service.AgentService
+import dev.pocketcode.app.service.TermuxBridge
 import dev.pocketcode.core.agent.AgentLoop
 import dev.pocketcode.core.agent.AgentRunner
 import dev.pocketcode.core.llm.LlmClient
 import dev.pocketcode.core.llm.OpenAiClient
 import dev.pocketcode.core.tools.ReadSkillFileTool
 import dev.pocketcode.core.tools.RunSkillScriptTool
+import dev.pocketcode.core.tools.TermuxTool
 import dev.pocketcode.core.tools.ToolRegistry
 import dev.pocketcode.core.tools.UseSkillTool
 import java.io.File
@@ -31,6 +33,7 @@ import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 
@@ -88,6 +91,8 @@ class AppContainer(context: Context) {
 
     val attachmentStore: AttachmentStore by lazy { AttachmentStore(appContext) }
 
+    val termuxBridge: TermuxBridge by lazy { TermuxBridge(appContext) }
+
     val skillRepository: SkillRepository by lazy { SkillRepository(appContext) }
 
     val toolRegistry: ToolRegistry by lazy {
@@ -102,6 +107,7 @@ class AppContainer(context: Context) {
                 },
                 ReadImageTool(attachmentStore),
                 ReadAttachmentTool(attachmentStore),
+                TermuxTool(termuxBridge) { settingsStore.settings.first().termuxEnabled },
             ),
         )
     }

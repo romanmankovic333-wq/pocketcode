@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.pocketcode.app.data.ProviderRepository
 import dev.pocketcode.app.data.settings.SettingsStore
+import dev.pocketcode.app.service.TermuxBridge
 import dev.pocketcode.app.ui.hasFileAccess
 import dev.pocketcode.core.model.ApprovalMode
 import dev.pocketcode.core.model.ProviderConfig
@@ -29,6 +30,8 @@ data class SettingsUiState(
     val notificationsEnabled: Boolean = true,
     val batteryOptimizationIgnored: Boolean = false,
     val appVersion: String = "",
+    val termuxEnabled: Boolean = false,
+    val termuxStatus: String? = null,
 )
 
 private data class SystemStatus(
@@ -41,16 +44,19 @@ class SettingsViewModel(
     private val appContext: Context,
     private val settingsStore: SettingsStore,
     private val providerRepository: ProviderRepository,
+    private val termuxBridge: TermuxBridge,
 ) : ViewModel() {
 
     private val systemStatus = MutableStateFlow(readSystemStatus())
+    private val termuxStatus = MutableStateFlow<String?>(null)
     private val appVersion: String = readVersion()
 
     val uiState: StateFlow<SettingsUiState> = combine(
         settingsStore.settings,
         providerRepository.observeAll(),
         systemStatus,
-    ) { settings, providers, system ->
+        termuxStatus,
+    ) { settings, providers, system, termuxState ->
         SettingsUiState(
             providers = providers,
             activeProviderId = settings.activeProviderId,
@@ -61,6 +67,8 @@ class SettingsViewModel(
             notificationsEnabled = system.notificationsEnabled,
             batteryOptimizationIgnored = system.batteryOptimizationIgnored,
             appVersion = appVersion,
+            termuxEnabled = settings.termuxEnabled,
+            termuxStatus = termuxState,
         )
     }.stateIn(
         viewModelScope,
@@ -111,6 +119,20 @@ class SettingsViewModel(
         val safe = if (risk == ToolRisk.SHELL) ToolRisk.SHELL else ToolRisk.WRITE
         viewModelScope.launch {
             settingsStore.update { it.copy(maxAutoRisk = safe) }
+        }
+    }
+
+    fun setTermuxEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsStore.update { it.copy(termuxEnabled = enabled) }
+        }
+    }
+
+    fun checkTermux() {
+        viewModelScope.launch {
+            termuxStatus.value = "Проверка Termux…"
+            val error = runCatching { termuxBridge.check() }.getOrElse { it.message ?: "Ошибка проверки" }
+            termuxStatus.value = if (error == null) "Termux доступен (echo ok)" else "Ошибка: $error"
         }
     }
 

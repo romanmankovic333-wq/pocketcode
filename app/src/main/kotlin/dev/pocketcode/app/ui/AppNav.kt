@@ -177,7 +177,12 @@ fun AppNav(container: AppContainer) {
         composable(Routes.SETTINGS) {
             val viewModel: SettingsViewModel = viewModel(
                 factory = viewModelFactory {
-                    SettingsViewModel(appContext, container.settingsStore, container.providerRepository)
+                    SettingsViewModel(
+                        appContext,
+                        container.settingsStore,
+                        container.providerRepository,
+                        container.termuxBridge,
+                    )
                 },
             )
             SettingsScreen(

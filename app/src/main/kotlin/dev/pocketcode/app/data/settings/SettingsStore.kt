@@ -3,6 +3,7 @@ package dev.pocketcode.app.data.settings
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -18,6 +19,7 @@ data class AppSettings(
     val maxSteps: Int = 50,
     val lastWorkspace: String = "/storage/emulated/0/PocketCode",
     val maxAutoRisk: ToolRisk = ToolRisk.WRITE,
+    val termuxEnabled: Boolean = false,
 )
 
 private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
@@ -31,6 +33,7 @@ class SettingsStore(context: Context) {
         val maxSteps = intPreferencesKey("max_steps")
         val lastWorkspace = stringPreferencesKey("last_workspace")
         val maxAutoRisk = stringPreferencesKey("max_auto_risk")
+        val termuxEnabled = booleanPreferencesKey("termux_enabled")
     }
 
     val settings: Flow<AppSettings> = appContext.settingsDataStore.data.map { prefs -> read(prefs) }
@@ -44,6 +47,7 @@ class SettingsStore(context: Context) {
             prefs[Keys.maxSteps] = updated.maxSteps.coerceIn(1, 200)
             prefs[Keys.lastWorkspace] = updated.lastWorkspace
             prefs[Keys.maxAutoRisk] = sanitizeAutoRisk(updated.maxAutoRisk).name
+            prefs[Keys.termuxEnabled] = updated.termuxEnabled
         }
     }
 
@@ -65,6 +69,7 @@ class SettingsStore(context: Context) {
             maxSteps = steps,
             lastWorkspace = prefs[Keys.lastWorkspace]?.takeIf { it.isNotBlank() } ?: defaults.lastWorkspace,
             maxAutoRisk = autoRisk,
+            termuxEnabled = prefs[Keys.termuxEnabled] ?: defaults.termuxEnabled,
         )
     }
 }
