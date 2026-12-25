@@ -56,7 +56,10 @@ class StdioMcpClient(
     override suspend fun initialize() {
         initMutex.withLock {
             if (initialized) return
-            val serverCommand = config.command?.trim().orEmpty()
+            val serverCommand = config.command
+                ?.replace(Regex("\\s*\\r?\\n\\s*"), " ")
+                ?.trim()
+                .orEmpty()
             if (serverCommand.isEmpty()) throw McpException("Не указана команда STDIO MCP-сервера")
             withContext(Dispatchers.IO) {
                 if (!bridgeDir.exists() && !bridgeDir.mkdirs()) {
@@ -205,7 +208,9 @@ class StdioMcpClient(
                 out.newLine()
                 out.flush()
                 while (true) {
-                    val line = input.readLine() ?: throw McpException("Stdio MCP закрыл соединение")
+                    val line = input.readLine() ?: throw McpException(
+                        "Stdio MCP закрыл соединение" + logTail(),
+                    )
                     if (line.isBlank()) continue
                     val parsed = runCatching { json.parseToJsonElement(line) as? JsonObject }.getOrNull() ?: continue
                     val id = (parsed["id"] as? JsonPrimitive)?.intOrNull
@@ -245,6 +250,12 @@ class StdioMcpClient(
     }
 
     private fun shellQuote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
+
+    private fun logTail(): String {
+        val dir = controlDir ?: return ""
+        val err = runCatching { File(dir, "err").readText(Charsets.UTF_8).takeLast(800).trim() }.getOrDefault("")
+        return if (err.isBlank()) "" else ": $err"
+    }
 
     private companion object {
         const val TERMUX_HOME = "/data/data/com.termux/files/home"
