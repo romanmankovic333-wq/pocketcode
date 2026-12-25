@@ -229,6 +229,25 @@ class SkillRepository(
         saved
     }
 
+    suspend fun saveAndTrustImported(skills: List<ImportedSkill>): List<String> = withContext(Dispatchers.IO) {
+        saveImportedSkills(skills)
+        val folders = skills.map { sanitizeFolder(it.folderName) }.toSet()
+        val scanned = SkillRegistry(listOf(appSkillsRoot)).scan()
+        val trusted = scanned.filter { skill ->
+            skill.isValid && File(skill.sourcePath).parentFile?.name in folders
+        }
+        trusted.forEach { trust(it) }
+        trusted.map { it.name }
+    }
+
+    suspend fun deleteByFolders(folders: List<String>): List<String> = withContext(Dispatchers.IO) {
+        val wanted = folders.map { sanitizeFolder(it) }.toSet()
+        val scanned = SkillRegistry(listOf(appSkillsRoot)).scan()
+        val removed = scanned.filter { File(it.sourcePath).parentFile?.name in wanted }
+        for (skill in removed) delete(skill)
+        removed.map { it.name }
+    }
+
     suspend fun findOnDevice(): List<Skill> = withContext(Dispatchers.IO) {
         val foundDirs = LinkedHashMap<String, File>()
         val start = System.currentTimeMillis()
@@ -336,7 +355,7 @@ class SkillRepository(
         val extension = sourceScript.name.substringAfterLast('.', "").lowercase()
         if (extension != "sh") {
             return@withContext ToolResult(
-                "Скрипт «${'$'}relativePath» требует интерпретатор .$extension. Запуск Python/Node/других доступен только через Termux-мост (v0.3). Файл можно прочитать через read_skill_file.",
+                "Скрипт «${'$'}relativePath» требует интерпретатор .$extension. Запуск Python/Node/других возможен только через termux_run (с подтверждением) или через Termux. Файл можно прочитать через read_skill_file.",
                 isError = true,
             )
         }

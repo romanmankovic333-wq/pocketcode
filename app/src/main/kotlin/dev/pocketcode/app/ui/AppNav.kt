@@ -33,6 +33,8 @@ import dev.pocketcode.app.ui.folder.FolderPickerScreen
 import dev.pocketcode.app.ui.folder.FolderPickerViewModel
 import dev.pocketcode.app.ui.mcp.McpScreen
 import dev.pocketcode.app.ui.mcp.McpViewModel
+import dev.pocketcode.app.ui.plugins.PluginsScreen
+import dev.pocketcode.app.ui.plugins.PluginsViewModel
 import dev.pocketcode.app.ui.sessions.SessionsScreen
 import dev.pocketcode.app.ui.sessions.SessionsViewModel
 import dev.pocketcode.app.ui.settings.ProviderEditScreen
@@ -50,6 +52,7 @@ object Routes {
     const val SETTINGS = "settings"
     const val SKILLS = "skills"
     const val MCP = "mcp"
+    const val PLUGINS = "plugins"
     const val FOLDER = "folder"
     const val CHAT_PATTERN = "chat/{sessionId}"
     const val PROVIDER_PATTERN = "provider/{providerId}"
@@ -192,7 +195,22 @@ fun AppNav(container: AppContainer) {
                 onEditProvider = { id -> navController.navigate(Routes.provider(id)) },
                 onOpenSkills = { navController.navigate(Routes.SKILLS) },
                 onOpenMcp = { navController.navigate(Routes.MCP) },
+                onOpenPlugins = { navController.navigate(Routes.PLUGINS) },
             )
+        }
+
+        composable(Routes.PLUGINS) {
+            val viewModel: PluginsViewModel = viewModel(
+                factory = viewModelFactory {
+                    PluginsViewModel(
+                        container.settingsStore,
+                        container.chatRepository,
+                        container.pluginRepository,
+                        container.mcpManager,
+                    )
+                },
+            )
+            PluginsScreen(viewModel = viewModel, onBack = { navController.popBackStack() })
         }
 
         composable(Routes.SKILLS) {

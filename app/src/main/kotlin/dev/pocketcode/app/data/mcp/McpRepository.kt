@@ -49,7 +49,7 @@ class McpRepository(
         risk: ToolRisk,
         transport: McpTransport = McpTransport.HTTP_SSE,
         command: String? = null,
-    ) {
+    ): String {
         val cleanName = name.trim()
         if (cleanName.isEmpty()) throw IllegalArgumentException("Укажите название сервера")
         val cleanCommand = if (transport == McpTransport.STDIO) {
@@ -84,6 +84,7 @@ class McpRepository(
                 command = cleanCommand,
             ),
         )
+        return id
     }
 
     suspend fun setEnabled(id: String, enabled: Boolean) {

@@ -15,6 +15,7 @@ import dev.pocketcode.app.data.db.AppDatabase
 import dev.pocketcode.app.data.db.DatabaseBackup
 import dev.pocketcode.app.data.mcp.McpManager
 import dev.pocketcode.app.data.mcp.McpRepository
+import dev.pocketcode.app.data.plugins.PluginRepository
 import dev.pocketcode.app.data.settings.KeyCipher
 import dev.pocketcode.app.data.settings.SettingsStore
 import dev.pocketcode.app.data.skills.SkillRepository
@@ -96,6 +97,10 @@ class AppContainer(context: Context) {
     val termuxBridge: TermuxBridge by lazy { TermuxBridge(appContext) }
 
     val skillRepository: SkillRepository by lazy { SkillRepository(appContext) }
+
+    val pluginRepository: PluginRepository by lazy {
+        PluginRepository(appContext, skillRepository, mcpRepository)
+    }
 
     val toolRegistry: ToolRegistry by lazy {
         ToolRegistry.default(
