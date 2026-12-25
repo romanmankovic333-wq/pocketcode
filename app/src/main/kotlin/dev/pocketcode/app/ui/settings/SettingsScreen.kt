@@ -2,6 +2,7 @@ package dev.pocketcode.app.ui.settings
 
 import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -40,6 +41,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -47,6 +49,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.pocketcode.app.R
 import dev.pocketcode.app.ui.rememberRequestFileAccess
 import dev.pocketcode.core.model.ApprovalMode
+import dev.pocketcode.core.termux.TermuxProtocol
 import dev.pocketcode.core.tools.ToolRisk
 
 @Composable
@@ -74,6 +77,9 @@ fun SettingsScreen(
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { viewModel.refreshSystemStatus() }
+    val termuxPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { viewModel.checkTermux() }
 
     Scaffold(
         topBar = {
@@ -209,7 +215,17 @@ fun SettingsScreen(
                             modifier = Modifier.weight(1f),
                         )
                         Button(
-                            onClick = viewModel::checkTermux,
+                            onClick = {
+                                val granted = ContextCompat.checkSelfPermission(
+                                    context,
+                                    TermuxProtocol.PERMISSION_RUN_COMMAND,
+                                ) == PackageManager.PERMISSION_GRANTED
+                                if (granted) {
+                                    viewModel.checkTermux()
+                                } else {
+                                    termuxPermissionLauncher.launch(TermuxProtocol.PERMISSION_RUN_COMMAND)
+                                }
+                            },
                             modifier = Modifier.heightIn(min = 48.dp),
                         ) { Text(stringResource(R.string.termux_check)) }
                     }

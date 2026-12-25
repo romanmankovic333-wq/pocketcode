@@ -28,6 +28,7 @@ interface TermuxExecutor {
 
 object TermuxProtocol {
     const val TERMUX_PACKAGE = "com.termux"
+    const val PERMISSION_RUN_COMMAND = "com.termux.permission.RUN_COMMAND"
     const val SERVICE_CLASS = "com.termux.app.RunCommandService"
     const val ACTION_RUN_COMMAND = "com.termux.RUN_COMMAND"
     const val BASH_PATH = "/data/data/com.termux/files/usr/bin/bash"
