@@ -17,6 +17,8 @@ import dev.pocketcode.core.agent.AgentLoop
 import dev.pocketcode.core.agent.AgentRunner
 import dev.pocketcode.core.llm.LlmClient
 import dev.pocketcode.core.llm.OpenAiClient
+import dev.pocketcode.core.tools.ReadSkillFileTool
+import dev.pocketcode.core.tools.RunSkillScriptTool
 import dev.pocketcode.core.tools.ToolRegistry
 import dev.pocketcode.core.tools.UseSkillTool
 import java.io.File
@@ -71,6 +73,12 @@ class AppContainer(context: Context) {
         ToolRegistry.default(
             listOf(
                 UseSkillTool { workspace -> skillRepository.availableSkills(workspace) },
+                ReadSkillFileTool { workspace, skill, path ->
+                    skillRepository.readSkillFile(workspace, skill, path)
+                },
+                RunSkillScriptTool { workspace, skill, path, args ->
+                    skillRepository.runSkillScript(workspace, skill, path, args)
+                },
             ),
         )
     }

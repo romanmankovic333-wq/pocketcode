@@ -64,4 +64,34 @@ class SkillParserTest {
         assertEquals("рисование", skill.name)
         assertEquals("Тело", skill.body)
     }
+
+    @Test
+    fun parses_multiline_folded_description() {
+        val content = """
+            ---
+            name: perplexity-search
+            description: >-
+              Perform AI-powered web searches with real-time information using
+              Perplexity models via LiteLLM and OpenRouter.
+            metadata:
+              catalog: 'https://example.com'
+            ---
+            # Body
+        """.trimIndent()
+        val skill = SkillParser.parse("perplexity-search", content, "/x/SKILL.md")
+        assertTrue(skill.isValid, skill.error.orEmpty())
+        assertEquals(
+            "Perform AI-powered web searches with real-time information using Perplexity models via LiteLLM and OpenRouter.",
+            skill.description,
+        )
+        assertEquals("# Body", skill.body)
+    }
+
+    @Test
+    fun parses_literal_multiline_description() {
+        val content = "---\nname: lit\ndescription: |\n  line one\n  line two\n---\ntext"
+        val skill = SkillParser.parse("lit", content, "/x/SKILL.md")
+        assertTrue(skill.isValid)
+        assertEquals("line one\nline two", skill.description)
+    }
 }

@@ -19,6 +19,7 @@ interface ProviderDao {
 @Dao
 interface ChatDao {
     @Query("SELECT * FROM sessions ORDER BY updatedAt DESC") fun observeSessions(): Flow<List<SessionEntity>>
+    @Query("SELECT DISTINCT workspacePath FROM sessions") suspend fun workspacePaths(): List<String>
     @Query("SELECT * FROM sessions WHERE id = :id") fun observeSession(id: String): Flow<SessionEntity?>
     @Query("SELECT * FROM sessions WHERE id = :id") suspend fun session(id: String): SessionEntity?
     @Insert suspend fun insertSession(session: SessionEntity)

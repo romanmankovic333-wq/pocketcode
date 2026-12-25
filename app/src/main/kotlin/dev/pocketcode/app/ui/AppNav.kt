@@ -189,7 +189,11 @@ fun AppNav(container: AppContainer) {
         composable(Routes.SKILLS) {
             val viewModel: SkillsViewModel = viewModel(
                 factory = viewModelFactory {
-                    SkillsViewModel(container.settingsStore, container.skillRepository)
+                    SkillsViewModel(
+                        container.settingsStore,
+                        container.skillRepository,
+                        container.chatRepository,
+                    )
                 },
             )
             SkillsScreen(viewModel = viewModel, onBack = { navController.popBackStack() })

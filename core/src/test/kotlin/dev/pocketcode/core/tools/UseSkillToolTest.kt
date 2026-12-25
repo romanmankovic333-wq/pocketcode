@@ -65,6 +65,19 @@ class UseSkillToolTest {
     }
 
     @Test
+    fun lists_extra_files_of_skill() = runTest {
+        val withFiles = skill("perplexity", "body").copy(
+            files = listOf("SKILL.md", "scripts/search.py", "references/guide.md"),
+        )
+        val tool = UseSkillTool { listOf(withFiles) }
+        val result = tool.execute(args("perplexity"), context())
+        assertFalse(result.isError)
+        assertTrue(result.output.contains("scripts/search.py"), result.output)
+        assertTrue(result.output.contains("references/guide.md"), result.output)
+        assertFalse(result.output.contains("SKILL.md"), result.output)
+    }
+
+    @Test
     fun missing_name_parameter_is_error() = runTest {
         val tool = UseSkillTool { emptyList() }
         assertFailsWith<ToolArgumentException> { tool.execute(JsonObject(emptyMap()), context()) }

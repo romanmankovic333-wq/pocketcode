@@ -20,6 +20,8 @@ class ChatRepository(
 
     fun observeSessions(): Flow<List<SessionEntity>> = chatDao.observeSessions()
 
+    suspend fun workspacePaths(): List<String> = chatDao.workspacePaths()
+
     fun observeSession(id: String): Flow<SessionEntity?> = chatDao.observeSession(id)
 
     fun observeMessages(id: String): Flow<List<ChatMessage>> =

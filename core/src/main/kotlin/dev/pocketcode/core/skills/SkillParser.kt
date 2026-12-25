@@ -27,17 +27,40 @@ object SkillParser {
             sha256 = sha,
             isValid = true,
             error = null,
+            files = listOf("SKILL.md"),
         )
     }
 
-    fun sha256(content: String): String {
-        val digest = MessageDigest.getInstance("SHA-256").digest(content.toByteArray(Charsets.UTF_8))
-        return digest.joinToString("") { byte -> "%02x".format(byte) }
-    }
+    fun sha256(content: String): String = hex(MessageDigest.getInstance("SHA-256").digest(content.toByteArray(Charsets.UTF_8)))
+
+    fun hex(bytes: ByteArray): String = bytes.joinToString("") { byte -> "%02x".format(byte) }
 
     private fun field(header: List<String>, key: String): String? {
-        val line = header.firstOrNull { it.trimStart().startsWith("$key:") } ?: return null
-        return line.substringAfter(':').trim().trim('"', '\'')
+        val index = header.indexOfFirst { line ->
+            line.isNotEmpty() && !line[0].isWhitespace() && line.startsWith("$key:")
+        }
+        if (index < 0) return null
+        val raw = header[index].substringAfter(':').trim()
+        val continuation = mutableListOf<String>()
+        var i = index + 1
+        while (i < header.size) {
+            val line = header[i]
+            if (line.isNotBlank() && !line[0].isWhitespace()) break
+            continuation.add(line)
+            i++
+        }
+        val marker = raw.takeIf { it in BLOCK_MARKERS }
+        if (marker != null) {
+            val lines = continuation.map { it.trim() }.dropWhile { it.isEmpty() }.dropLastWhile { it.isEmpty() }
+            return if (marker.startsWith("|")) {
+                lines.joinToString("\n")
+            } else {
+                lines.filter { it.isNotEmpty() }.joinToString(" ")
+            }
+        }
+        if (raw.isNotEmpty()) return raw.trim('"', '\'')
+        val fromContinuation = continuation.map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" ")
+        return fromContinuation.takeIf { it.isNotBlank() }?.trim('"', '\'')
     }
 
     private fun invalid(name: String, sourcePath: String, sha: String, error: String) = Skill(
@@ -48,5 +71,8 @@ object SkillParser {
         sha256 = sha,
         isValid = false,
         error = error,
+        files = listOf("SKILL.md"),
     )
+
+    private val BLOCK_MARKERS = setOf(">", ">-", ">+", "|", "|-", "|+")
 }

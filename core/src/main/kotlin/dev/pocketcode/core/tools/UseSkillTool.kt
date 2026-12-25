@@ -26,7 +26,15 @@ class UseSkillTool(private val available: suspend (File) -> List<Skill>) : Tool 
                 output = "Скилл недоступен: $name. Доступные: ${skills.joinToString(", ") { it.name }}",
                 isError = true,
             )
-        return ToolResult(skill.body.take(MAX_CHARS))
+        val body = skill.body.take(MAX_CHARS)
+        val extras = skill.files.filter { it != "SKILL.md" }
+        val output = if (extras.isEmpty()) {
+            body
+        } else {
+            body + "\n\nФайлы скилла (читать через read_skill_file, запускать через run_skill_script): " +
+                extras.joinToString(", ")
+        }
+        return ToolResult(output)
     }
 
     companion object {

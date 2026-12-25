@@ -8,4 +8,6 @@ data class Skill(
     val sha256: String,
     val isValid: Boolean = true,
     val error: String? = null,
+    /** Относительные пути всех файлов папки скилла, включая SKILL.md. */
+    val files: List<String> = emptyList(),
 )
