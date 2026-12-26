@@ -11,6 +11,8 @@ import dev.pocketcode.app.data.ProviderRepository
 import dev.pocketcode.app.data.attachments.AttachmentStore
 import dev.pocketcode.app.data.attachments.ReadAttachmentTool
 import dev.pocketcode.app.data.attachments.ReadImageTool
+import dev.pocketcode.app.data.attachments.VideoFramesTool
+import dev.pocketcode.app.data.attachments.VideoInfoTool
 import dev.pocketcode.app.data.db.AppDatabase
 import dev.pocketcode.app.data.db.DatabaseBackup
 import dev.pocketcode.app.data.mcp.McpManager
@@ -114,6 +116,8 @@ class AppContainer(context: Context) {
                 },
                 ReadImageTool(attachmentStore),
                 ReadAttachmentTool(attachmentStore),
+                VideoInfoTool(attachmentStore),
+                VideoFramesTool(attachmentStore),
                 TermuxTool(termuxBridge) { settingsStore.settings.first().termuxEnabled },
             ),
         )

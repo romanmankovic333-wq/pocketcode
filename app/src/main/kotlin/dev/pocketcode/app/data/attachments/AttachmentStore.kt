@@ -3,8 +3,11 @@ package dev.pocketcode.app.data.attachments
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.OpenableColumns
+import dev.pocketcode.core.media.VideoFormat
+import dev.pocketcode.core.media.VideoMetadata
 import dev.pocketcode.core.model.Attachment
 import dev.pocketcode.core.model.AttachmentKind
 import java.io.File
@@ -51,6 +54,17 @@ class AttachmentStore(
         var width: Int? = null
         var height: Int? = null
         var thumbnail: String? = null
+        var durationMs: Long? = null
+        if (kind == AttachmentKind.VIDEO) {
+            val meta = readVideoMetadata(target)
+            width = meta.width
+            height = meta.height
+            durationMs = meta.durationMs
+            val frame = File(dir, "${id}_thumb.jpg")
+            if (extractVideoFrame(target, 0L, frame, PREVIEW_MAX_SIDE) != null) {
+                thumbnail = frame.absolutePath
+            }
+        }
         if (kind == AttachmentKind.IMAGE) {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(target.absolutePath, bounds)
@@ -88,7 +102,79 @@ class AttachmentStore(
             thumbnailPath = thumbnail,
             width = width,
             height = height,
+            durationMs = durationMs,
         )
+    }
+
+    fun readVideoMetadata(source: File): VideoMetadata {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(source.absolutePath)
+            val rawWidth = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull()
+            val rawHeight = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull()
+            val rotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+            val rotated = rotation == 90 || rotation == 270
+            val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+            val hasAudio = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO)?.let { it == "yes" }
+            val mime = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_MIMETYPE)?.takeIf { it.isNotBlank() }
+            val bitrate = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_BITRATE)?.toIntOrNull()
+            if (rawWidth == null && rawHeight == null && duration == null) {
+                VideoMetadata(size = source.length())
+            } else {
+                VideoMetadata(
+                    durationMs = duration,
+                    width = if (rotated) rawHeight else rawWidth,
+                    height = if (rotated) rawWidth else rawHeight,
+                    mime = mime,
+                    size = source.length(),
+                    bitrate = bitrate,
+                    hasAudio = hasAudio,
+                )
+            }
+        } catch (e: Exception) {
+            VideoMetadata(size = source.length())
+        } finally {
+            runCatching { retriever.release() }
+        }
+    }
+
+    suspend fun extractVideoFrame(
+        source: File,
+        timeUs: Long,
+        target: File,
+        maxSide: Int,
+    ): ImageMeta? = withContext(Dispatchers.IO) {
+        val retriever = MediaMetadataRetriever()
+        var bitmap: Bitmap? = null
+        try {
+            retriever.setDataSource(source.absolutePath)
+            bitmap = retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                ?: retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST)
+            if (bitmap == null) return@withContext null
+            val scaled = scaleDown(bitmap, maxSide)
+            if (scaled !== bitmap) bitmap.recycle()
+            target.parentFile?.mkdirs()
+            FileOutputStream(target).use { stream ->
+                scaled.compress(Bitmap.CompressFormat.JPEG, 85, stream)
+            }
+            val meta = ImageMeta(width = scaled.width, height = scaled.height, size = target.length())
+            scaled.recycle()
+            meta
+        } catch (e: Exception) {
+            target.delete()
+            null
+        } finally {
+            runCatching { retriever.release() }
+        }
+    }
+
+    private fun scaleDown(bitmap: Bitmap, maxSide: Int): Bitmap {
+        val longest = maxOf(bitmap.width, bitmap.height)
+        if (longest <= maxSide) return bitmap
+        val ratio = maxSide.toFloat() / longest
+        val width = (bitmap.width * ratio).toInt().coerceAtLeast(1)
+        val height = (bitmap.height * ratio).toInt().coerceAtLeast(1)
+        return Bitmap.createScaledBitmap(bitmap, width, height, true)
     }
 
     fun delete(attachment: Attachment) {

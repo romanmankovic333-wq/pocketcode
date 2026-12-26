@@ -126,7 +126,8 @@ class ReadAttachmentTool(private val store: AttachmentStore) : Tool {
                 },
             )
             AttachmentKind.VIDEO -> ToolResult(
-                "Вложение ${attachment.name.ifBlank { id }}: видео, ${attachment.mime}, ${attachment.size} байт. Извлечение кадров появится в v0.4.",
+                "Вложение ${attachment.name.ifBlank { id }}: видео, ${attachment.mime}, ${attachment.size} байт. " +
+                    "Метаданные: video_info (path=attachment://${attachment.id}); кадры для vision-модели: video_frames (path=attachment://${attachment.id}).",
             )
             AttachmentKind.FILE -> {
                 val text = store.readTextAttachment(context.sessionId, attachment)

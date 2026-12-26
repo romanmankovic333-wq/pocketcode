@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.pocketcode.app.R
 import dev.pocketcode.app.data.attachments.ImageSizes
+import dev.pocketcode.core.media.VideoFormat
 import dev.pocketcode.core.model.Attachment
 import dev.pocketcode.core.model.AttachmentKind
 import dev.pocketcode.core.model.ChatMessage
@@ -99,10 +100,14 @@ fun UserMessageBlock(content: String, attachments: List<Attachment> = emptyList(
 
 @Composable
 private fun AttachmentPreview(attachment: Attachment) {
-    if (attachment.kind == AttachmentKind.IMAGE) {
-        val path = attachment.thumbnailPath ?: attachment.path
-        val bitmap by produceState<Bitmap?>(initialValue = null, key1 = path) {
-            value = withContext(Dispatchers.IO) { decodePreviewBitmap(path) }
+    val previewPath = when {
+        attachment.kind == AttachmentKind.IMAGE -> attachment.thumbnailPath ?: attachment.path
+        attachment.kind == AttachmentKind.VIDEO -> attachment.thumbnailPath
+        else -> null
+    }
+    if (previewPath != null) {
+        val bitmap by produceState<Bitmap?>(initialValue = null, key1 = previewPath) {
+            value = withContext(Dispatchers.IO) { decodePreviewBitmap(previewPath) }
         }
         val image = bitmap
         Column(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
@@ -118,7 +123,11 @@ private fun AttachmentPreview(attachment: Attachment) {
                 )
             } else {
                 Text(
-                    text = stringResource(R.string.attachment_image, attachment.name),
+                    text = if (attachment.kind == AttachmentKind.VIDEO) {
+                        stringResource(R.string.attachment_video, attachment.name)
+                    } else {
+                        stringResource(R.string.attachment_image, attachment.name)
+                    },
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -127,9 +136,16 @@ private fun AttachmentPreview(attachment: Attachment) {
             } else {
                 ""
             }
+            val duration = attachment.durationMs?.takeIf { attachment.kind == AttachmentKind.VIDEO }?.let {
+                " · " + VideoFormat.formatDuration(it)
+            }.orEmpty()
+            val nameLabel = if (attachment.kind == AttachmentKind.VIDEO) {
+                stringResource(R.string.attachment_video, attachment.name)
+            } else {
+                attachment.name.ifBlank { stringResource(R.string.attachment_image, "") }
+            }
             Text(
-                text = attachment.name.ifBlank { stringResource(R.string.attachment_image, "") } +
-                    dimensions + " · " + formatSize(attachment.size),
+                text = nameLabel + dimensions + duration + " · " + formatSize(attachment.size),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
