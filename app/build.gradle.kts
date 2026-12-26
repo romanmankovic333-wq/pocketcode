@@ -13,8 +13,20 @@ android {
         applicationId = "dev.pocketcode.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.4.0"
+        versionCode = 10
+        versionName = "0.4.1"
+        manifestPlaceholders["appLabel"] = "PocketCode"
+        manifestPlaceholders["appIcon"] = "@mipmap/ic_launcher"
+    }
+    buildTypes {
+        create("dev") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
+            matchingFallbacks += listOf("debug")
+            manifestPlaceholders["appLabel"] = "PocketCode Dev"
+            manifestPlaceholders["appIcon"] = "@mipmap/ic_launcher_dev"
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

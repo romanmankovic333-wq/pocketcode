@@ -21,12 +21,14 @@ import dev.pocketcode.app.data.plugins.PluginRepository
 import dev.pocketcode.app.data.settings.KeyCipher
 import dev.pocketcode.app.data.settings.SettingsStore
 import dev.pocketcode.app.data.skills.SkillRepository
+import dev.pocketcode.app.data.updates.SharedUpdates
 import dev.pocketcode.app.service.AgentService
 import dev.pocketcode.app.service.TermuxBridge
 import dev.pocketcode.core.agent.AgentLoop
 import dev.pocketcode.core.agent.AgentRunner
 import dev.pocketcode.core.llm.LlmClient
 import dev.pocketcode.core.llm.OpenAiClient
+import dev.pocketcode.core.tools.BuildSelfTool
 import dev.pocketcode.core.tools.ReadSkillFileTool
 import dev.pocketcode.core.tools.RunSkillScriptTool
 import dev.pocketcode.core.tools.TermuxTool
@@ -98,6 +100,8 @@ class AppContainer(context: Context) {
 
     val termuxBridge: TermuxBridge by lazy { TermuxBridge(appContext) }
 
+    val isDevBuild: Boolean by lazy { appContext.packageName.endsWith(".dev") }
+
     val skillRepository: SkillRepository by lazy { SkillRepository(appContext) }
 
     val pluginRepository: PluginRepository by lazy {
@@ -105,22 +109,31 @@ class AppContainer(context: Context) {
     }
 
     val toolRegistry: ToolRegistry by lazy {
-        ToolRegistry.default(
-            listOf(
-                UseSkillTool { workspace -> skillRepository.availableSkills(workspace) },
-                ReadSkillFileTool { workspace, skill, path ->
-                    skillRepository.readSkillFile(workspace, skill, path)
-                },
-                RunSkillScriptTool { workspace, skill, path, args ->
-                    skillRepository.runSkillScript(workspace, skill, path, args)
-                },
-                ReadImageTool(attachmentStore),
-                ReadAttachmentTool(attachmentStore),
-                VideoInfoTool(attachmentStore),
-                VideoFramesTool(attachmentStore),
-                TermuxTool(termuxBridge) { settingsStore.settings.first().termuxEnabled },
-            ),
-        )
+        val tools = buildList {
+            add(UseSkillTool { workspace -> skillRepository.availableSkills(workspace) })
+            add(ReadSkillFileTool { workspace, skill, path ->
+                skillRepository.readSkillFile(workspace, skill, path)
+            })
+            add(RunSkillScriptTool { workspace, skill, path, args ->
+                skillRepository.runSkillScript(workspace, skill, path, args)
+            })
+            add(ReadImageTool(attachmentStore))
+            add(ReadAttachmentTool(attachmentStore))
+            add(VideoInfoTool(attachmentStore))
+            add(VideoFramesTool(attachmentStore))
+            add(TermuxTool(termuxBridge) { settingsStore.settings.first().termuxEnabled })
+            if (isDevBuild) {
+                add(
+                    BuildSelfTool(
+                        executor = termuxBridge,
+                        repoPath = { settingsStore.settings.first().repoPath },
+                        sharedUpdatesDir = SharedUpdates.dir(),
+                        isDevBuild = true,
+                    ),
+                )
+            }
+        }
+        ToolRegistry.default(tools)
     }
 
     val mcpManager: McpManager by lazy {

@@ -2,7 +2,7 @@
 
 Нативный Android-агент для разработки прямо на смартфоне. Работает с OpenAI-совместимыми API (DeepSeek, OpenAI, локальный llama.cpp), читает и изменяет файлы в выбранной папке, выполняет shell-команды и ведёт план задачи.
 
-## Что уже умеет (v0.3.5)
+## Что уже умеет (v0.4.1)
 
 - Чаты с историей и хранением в Room; у каждого чата своя рабочая папка.
 - Провайдеры: шаблоны DeepSeek / OpenAI / локальный llama.cpp, проверка подключения кнопкой «Проверить», шифрование API-ключа в Android Keystore (AES-GCM). У провайдера есть флаг «Поддержка изображений (vision)».
@@ -13,6 +13,8 @@
 - MCP-серверы: HTTP/SSE (Streamable HTTP, `Mcp-Session-Id`, Bearer/кастомный заголовок) и STDIO через Termux (Python-мост в `PocketCode/.pocketcode/termux-mcp/bridge.py`, сервер запускается в Termux, закрытие убивает группу процессов). Инструменты `mcp__<сервер>__<инструмент>` проходят через `ApprovalPolicy`; токены шифруются `KeyCipher` и не попадают в ошибки. Экран «Настройки → MCP-серверы».
 - Мост к Termux: `RUN_COMMAND` с полными именами extras и `RUN_COMMAND_BACKGROUND=true`, `setsid`-обёртка, отмена/таймаут TERM → 3 с → KILL группы, вывод и код возврата, лимит 60/1800 с (сборка 3600 с). Инструмент `termux_run` (`SHELL`, `pkg install` → всегда вручную), настройки Termux с проверкой `echo ok`, запросом разрешения `RUN_COMMAND` и кнопкой установки рекомендуемых пакетов (`git`, `python`, `nodejs`, `ffmpeg`, `librsvg`, `imagemagick`).
 - Плагины: `plugin.json` (`name`, `version`, `description`) + `skills/<имя>/SKILL.md` + необязательный `mcp.json`; импорт ZIP или папки `.pocketcode/plugins/<имя>`, предпросмотр с sha256 и установка только по «Доверять и установить». APK/DEX/`so`/`jar`/`class` запрещены; удаление плагина удаляет его файлы, скиллы и добавленные MCP-серверы. Экран «Настройки → Плагины».
+- Видео: превью первого кадра в чате (JPEG ≤512, `MediaMetadataRetriever` + `BitmapFactory`/масштабирование в `Dispatchers.IO`), `video_info` (`MediaMetadataRetriever`: длительность, размеры с учётом поворота, MIME, битрейт, аудио; путь в рабочей папке или `attachment://<id>` текущей сессии), `video_frames` (до 6 кадров JPEG ≤1568 в `.pocketcode/cache`, кадры обязательно прикрепляются к следующему запросу модели как vision-изображения; без vision — понятная ошибка). Битый файл возвращает ошибку без падения.
+- Самопересборка только через `.dev`: отдельное приложение PocketCode Dev (`dev.pocketcode.app.dev`, `versionNameSuffix "-dev"`, отдельная иконка/название, собственные данные) ставится рядом со стабильным. В нём доступен инструмент `build_self` (`SELF_MODIFY`, всегда подтверждение, только в `.dev`): проверяет репозиторий и настройку `.dev`, делает снимок `git tag autobuild-<timestamp>`, предупреждает о незакоммиченных изменениях, запускает через Termux `bash scripts/check.sh :core:test :app:testDebugUnitTest :app:assembleDev` с лимитом 3600 с, сохраняет `candidate-dev.apk` и `last-good-dev.apk` в `PocketCode/.pocketcode/updates`. Установка только вручную через системный установщик (FileProvider). В «Настройках» есть поле пути к репозиторию и кнопка «Установить последний удачный dev» для отката из стабильного приложения.
 - Вложения в чат: выбор фото/видео/файла через системный пикер, копия в `filesDir/attachments/<sessionId>/`, превью изображений через `BitmapFactory` + `inSampleSize` в `Dispatchers.IO` (без Coil). Для vision-провайдера изображения отправляются content-частями `image_url` (JPEG до 1568px по длинной стороне); при выключенном vision вложения не отправляются, в чате предупреждение. Инструменты `read_image` (обязательно прикрепляет изображение к следующему запросу модели) и `read_attachment` (только вложения текущей сессии, только чтение).
 - Стриминговый ответ модели с размышлениями (`reasoning_content`), Markdown-рендер (заголовки, списки, блоки кода с копированием).
 - Вызовы инструментов и их результаты в чате: раскрытие аргументов/вывода, состояние «идёт / готово / ошибка», diff для `edit_file`.
@@ -33,6 +35,9 @@ bash scripts/check.sh :core:test
 bash scripts/check.sh :app:testDebugUnitTest
 bash scripts/check.sh :app:assembleDebug
 bash scripts/install.sh
+# dev-приложение рядом со стабильным:
+bash scripts/check.sh :app:assembleDev
+bash scripts/install-dev.sh
 ```
 
 - `scripts/termux-setup.sh` ставит OpenJDK 21, разворачивает Android SDK, платформу `android-37.2`, build-tools 36.0.0 и статический `aapt2` для aarch64, прописывает `android.aapt2FromMavenOverride` в `~/.gradle/gradle.properties`.
@@ -81,6 +86,6 @@ gh workflow run apk.yml && sleep 5 && gh run watch
 gh run download --dir ~/storage/downloads/pocketcode-apk
 ```
 
-## После v0.3.5
+## После v0.4.1
 
-Следующий релиз по `PLAN_V2.md` — v0.4: видео (`video_info`, `video_frames` с обязательной передачей кадров vision-модели, превью первого кадра) и самопересборка только через отдельное `.dev`-приложение с откатом из стабильной версии.
+Релиз v0.4 по `PLAN_V2.md` реализован: видео (`video_info`, `video_frames`, превью) и самопересборка только через `.dev` с откатом из стабильной версии. Публикация в GitHub — только по отдельному разрешению.

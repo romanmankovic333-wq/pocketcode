@@ -57,6 +57,11 @@
     <string name="settings_skills">Скиллы</string>
     <string name="settings_mcp">MCP-серверы</string>
     <string name="settings_plugins">Плагины</string>
+    <string name="settings_self_build">Самосборка .dev</string>
+    <string name="settings_self_build_hint">Инструмент build_self доступен только в приложении PocketCode Dev (отдельный applicationId .dev) и всегда требует подтверждения. Он собирает dev-APK через Termux, сохраняет candidate-dev.apk и last-good-dev.apk в PocketCode/.pocketcode/updates и не устанавливает APK сам. Стабильное приложение не затрагивается. Укажите абсолютный путь к репозиторию PocketCode в Termux.</string>
+    <string name="settings_repo_path">Путь к репозиторию PocketCode</string>
+    <string name="settings_repo_save">Сохранить путь</string>
+    <string name="settings_install_last_good_dev">Установить последний удачный dev</string>
     <string name="plugins_title">Плагины</string>
     <string name="plugins_choose_zip">ZIP-плагин</string>
     <string name="plugins_from_workspace">Из рабочей папки</string>

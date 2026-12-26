@@ -9,6 +9,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.pocketcode.app.data.ProviderRepository
 import dev.pocketcode.app.data.settings.SettingsStore
+import dev.pocketcode.app.data.updates.ApkInstaller
+import dev.pocketcode.app.data.updates.SharedUpdates
 import dev.pocketcode.app.service.TermuxBridge
 import dev.pocketcode.app.ui.hasFileAccess
 import dev.pocketcode.core.model.ApprovalMode
@@ -35,6 +37,8 @@ data class SettingsUiState(
     val appVersion: String = "",
     val termuxEnabled: Boolean = false,
     val termuxStatus: String? = null,
+    val repoPath: String = "",
+    val repoStatus: String? = null,
 )
 
 private data class SystemStatus(
@@ -52,6 +56,7 @@ class SettingsViewModel(
 
     private val systemStatus = MutableStateFlow(readSystemStatus())
     private val termuxStatus = MutableStateFlow<String?>(null)
+    private val repoStatus = MutableStateFlow<String?>(null)
     private val appVersion: String = readVersion()
 
     val uiState: StateFlow<SettingsUiState> = combine(
@@ -59,7 +64,8 @@ class SettingsViewModel(
         providerRepository.observeAll(),
         systemStatus,
         termuxStatus,
-    ) { settings, providers, system, termuxState ->
+        repoStatus,
+    ) { settings, providers, system, termuxState, repoState ->
         SettingsUiState(
             providers = providers,
             activeProviderId = settings.activeProviderId,
@@ -72,6 +78,8 @@ class SettingsViewModel(
             appVersion = appVersion,
             termuxEnabled = settings.termuxEnabled,
             termuxStatus = termuxState,
+            repoPath = settings.repoPath,
+            repoStatus = repoState,
         )
     }.stateIn(
         viewModelScope,
@@ -172,6 +180,33 @@ class SettingsViewModel(
         val clamped = steps.coerceIn(1, 200)
         viewModelScope.launch {
             settingsStore.update { it.copy(maxSteps = clamped) }
+        }
+    }
+
+    fun saveRepoPath(path: String) {
+        viewModelScope.launch {
+            val clean = path.trim()
+            settingsStore.update { it.copy(repoPath = clean) }
+            repoStatus.value = if (clean.isBlank()) {
+                "Путь к репозиторию не задан"
+            } else {
+                "Путь к репозиторию сохранён: $clean"
+            }
+        }
+    }
+
+    fun installLastGoodDev() {
+        viewModelScope.launch {
+            val error = ApkInstaller.installSharedApk(
+                appContext,
+                SharedUpdates.lastGood(),
+                "rollback-dev.apk",
+            )
+            repoStatus.value = if (error == null) {
+                "Открыт установщик последнего удачного dev-APK. Подтвердите установку."
+            } else {
+                "Ошибка: $error"
+            }
         }
     }
 
