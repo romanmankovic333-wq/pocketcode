@@ -2,14 +2,17 @@
 
 Нативный Android-агент для разработки прямо на смартфоне. Работает с OpenAI-совместимыми API (DeepSeek, OpenAI, локальный llama.cpp), читает и изменяет файлы в выбранной папке, выполняет shell-команды и ведёт план задачи.
 
-## Что уже умеет (v0.2.0)
+## Что уже умеет (v0.3.5)
 
 - Чаты с историей и хранением в Room; у каждого чата своя рабочая папка.
 - Провайдеры: шаблоны DeepSeek / OpenAI / локальный llama.cpp, проверка подключения кнопкой «Проверить», шифрование API-ключа в Android Keystore (AES-GCM). У провайдера есть флаг «Поддержка изображений (vision)».
 - Режимы подтверждений `ASK` / `AUTO`, уровни риска инструментов (`READ_ONLY`, `WRITE`, `SHELL`, `TERMUX_ADMIN`, `SELF_MODIFY`) и единая `ApprovalPolicy`: в AUTO автоматически разрешается риск не выше выбранного (`WRITE` или `SHELL`), а администрирование, `pkg install`, запуск скриптов и самосборка всегда спрашиваются вручную.
-- Бэкап БД перед миграцией (`filesDir/backups`, последние 5 копий) и явные миграции Room (v1 → v2 `providers.vision`, v2 → v3 `messages.attachmentsJson`).
+- Бэкап БД перед миграцией (`filesDir/backups`, последние 5 копий) и явные миграции Room (v1 → v2 `providers.vision`, v2 → v3 `messages.attachmentsJson`, v3 → v4 `mcp_servers`, v4 → v5 `mcp_servers.command`).
 - Инструменты агента: `read_file`, `write_file`, `edit_file`, `list_files`, `search_files`, `shell`, `todo_write`.
-- Скиллы: папки `.pocketcode/skills/<имя>/SKILL.md` (можно с `scripts/` и `references/`), импорт из рабочей папки, файла `SKILL.md`, ZIP-архива (несколько скиллов сразу), вставка текста, поиск `SKILL.md` по всему устройству, встроенная библиотека (`svg-art`, `code-review`, `git-workflow`). Доверие и включение — только явно в настройках; хеш считается по всем файлам, при изменении любого файла доверие сбрасывается. Инструменты `use_skill`, `read_skill_file`, `run_skill_script` (`run_skill_script` для `.sh` через `/system/bin/sh`, всегда с подтверждением; `.py`/`.js` — после Termux-моста).
+- Скиллы: папки `.pocketcode/skills/<имя>/SKILL.md` (можно с `scripts/` и `references/`), импорт из рабочей папки, файла `SKILL.md`, ZIP-архива (несколько скиллов сразу), вставка текста, поиск `SKILL.md` по всему устройству, встроенная библиотека (`svg-art`, `code-review`, `git-workflow`). Доверие и включение — только явно в настройках; хеш считается по всем файлам, при изменении любого файла доверие сбрасывается. Инструменты `use_skill`, `read_skill_file`, `run_skill_script` (`run_skill_script` для `.sh` через `/system/bin/sh`, всегда с подтверждением; `.py`/`.js` запускаются только через `termux_run` с подтверждением).
+- MCP-серверы: HTTP/SSE (Streamable HTTP, `Mcp-Session-Id`, Bearer/кастомный заголовок) и STDIO через Termux (Python-мост в `PocketCode/.pocketcode/termux-mcp/bridge.py`, сервер запускается в Termux, закрытие убивает группу процессов). Инструменты `mcp__<сервер>__<инструмент>` проходят через `ApprovalPolicy`; токены шифруются `KeyCipher` и не попадают в ошибки. Экран «Настройки → MCP-серверы».
+- Мост к Termux: `RUN_COMMAND` с полными именами extras и `RUN_COMMAND_BACKGROUND=true`, `setsid`-обёртка, отмена/таймаут TERM → 3 с → KILL группы, вывод и код возврата, лимит 60/1800 с (сборка 3600 с). Инструмент `termux_run` (`SHELL`, `pkg install` → всегда вручную), настройки Termux с проверкой `echo ok`, запросом разрешения `RUN_COMMAND` и кнопкой установки рекомендуемых пакетов (`git`, `python`, `nodejs`, `ffmpeg`, `librsvg`, `imagemagick`).
+- Плагины: `plugin.json` (`name`, `version`, `description`) + `skills/<имя>/SKILL.md` + необязательный `mcp.json`; импорт ZIP или папки `.pocketcode/plugins/<имя>`, предпросмотр с sha256 и установка только по «Доверять и установить». APK/DEX/`so`/`jar`/`class` запрещены; удаление плагина удаляет его файлы, скиллы и добавленные MCP-серверы. Экран «Настройки → Плагины».
 - Вложения в чат: выбор фото/видео/файла через системный пикер, копия в `filesDir/attachments/<sessionId>/`, превью изображений через `BitmapFactory` + `inSampleSize` в `Dispatchers.IO` (без Coil). Для vision-провайдера изображения отправляются content-частями `image_url` (JPEG до 1568px по длинной стороне); при выключенном vision вложения не отправляются, в чате предупреждение. Инструменты `read_image` (обязательно прикрепляет изображение к следующему запросу модели) и `read_attachment` (только вложения текущей сессии, только чтение).
 - Стриминговый ответ модели с размышлениями (`reasoning_content`), Markdown-рендер (заголовки, списки, блоки кода с копированием).
 - Вызовы инструментов и их результаты в чате: раскрытие аргументов/вывода, состояние «идёт / готово / ошибка», diff для `edit_file`.
@@ -34,7 +37,7 @@ bash scripts/install.sh
 
 - `scripts/termux-setup.sh` ставит OpenJDK 21, разворачивает Android SDK, платформу `android-37.2`, build-tools 36.0.0 и статический `aapt2` для aarch64, прописывает `android.aapt2FromMavenOverride` в `~/.gradle/gradle.properties`.
 - `scripts/check.sh` — единственный способ запускать Gradle: ищет заглушки (`TODO`, `FIXME`, `NotImplementedError`) и показывает последние строки вывода.
-- `scripts/install.sh` копирует debug-APK в `Download/pocketcode-debug.apk` и открывает установщик (нужен включённый `allow-external-apps = true` в `~/.termux/termux.properties`).
+- `scripts/install.sh` копирует debug-APK в `Download/pocketcode-<версия>.apk` (уникальное имя на каждый релиз, чтобы установщик показывал «Обновить») и открывает установщик (нужен включённый `allow-external-apps = true` в `~/.termux/termux.properties`).
 
 Первая сборка скачивает зависимости Gradle (services.gradle.org, Google Maven, Maven Central, Gradle Plugin Portal) и занимает больше времени.
 
@@ -78,6 +81,6 @@ gh workflow run apk.yml && sleep 5 && gh run watch
 gh run download --dir ~/storage/downloads/pocketcode-apk
 ```
 
-## После v0.2.0
+## После v0.3.5
 
-Следующие релизы по `PLAN_V2.md`: v0.3 — MCP по HTTP/SSE, мост к Termux (`RUN_COMMAND_BACKGROUND=true`, `setsid`, TERM→3с→KILL), stdio-MCP и плагины (`plugin.json` + `skills/` + `mcp.json`); v0.4 — видео (`video_info`, `video_frames` с обязательной передачей кадров vision-модели) и самопересборка только через отдельное `.dev`-приложение с откатом из стабильной версии.
+Следующий релиз по `PLAN_V2.md` — v0.4: видео (`video_info`, `video_frames` с обязательной передачей кадров vision-модели, превью первого кадра) и самопересборка только через отдельное `.dev`-приложение с откатом из стабильной версии.
