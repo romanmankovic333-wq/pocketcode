@@ -6,6 +6,9 @@ import androidx.lifecycle.viewModelScope
 import dev.pocketcode.app.data.ChatRepository
 import dev.pocketcode.app.data.attachments.AttachmentStore
 import dev.pocketcode.app.data.db.SessionEntity
+import dev.pocketcode.app.data.settings.CHAT_TEXT_SCALE_DEFAULT
+import dev.pocketcode.app.data.settings.SettingsStore
+import dev.pocketcode.app.data.settings.sanitizeChatTextScale
 import dev.pocketcode.core.agent.AgentRunner
 import dev.pocketcode.core.agent.RunState
 import dev.pocketcode.core.model.Attachment
@@ -16,6 +19,8 @@ import dev.pocketcode.core.tools.TodoItem
 import dev.pocketcode.core.tools.ToolRisk
 import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -67,6 +72,7 @@ data class ChatUiState(
     val pendingAttachments: List<Attachment> = emptyList(),
     val notice: String? = null,
     val error: String? = null,
+    val chatTextScale: Float = CHAT_TEXT_SCALE_DEFAULT,
 ) {
     val cachePercent: Int?
         get() {
@@ -90,10 +96,25 @@ class ChatViewModel(
     private val chatRepository: ChatRepository,
     private val agentRunner: AgentRunner,
     private val attachmentStore: AttachmentStore,
+    private val settingsStore: SettingsStore,
 ) : ViewModel() {
 
     private val pendingAttachments = MutableStateFlow<List<Attachment>>(emptyList())
     private val attachError = MutableStateFlow<String?>(null)
+    private val chatScaleDraft = MutableStateFlow<Float?>(null)
+    @Volatile
+    private var savedChatScale = CHAT_TEXT_SCALE_DEFAULT
+    private var chatScaleSaveJob: Job? = null
+
+    private val chatScaleFlow = combine(settingsStore.settings, chatScaleDraft) { settings, draft ->
+        sanitizeChatTextScale(draft ?: settings.chatTextScale)
+    }
+
+    init {
+        viewModelScope.launch {
+            settingsStore.settings.collect { savedChatScale = it.chatTextScale }
+        }
+    }
 
     private val liveFlow = agentRunner.state
         .map { state ->
@@ -115,7 +136,8 @@ class ChatViewModel(
         chatRepository.observeSession(sessionId),
         agentRunner.state,
         extraFlow,
-    ) { messages, session, runnerState, extra ->
+        chatScaleFlow,
+    ) { messages, session, runnerState, extra, chatTextScale ->
         buildUiState(
             messages = messages,
             session = session,
@@ -125,6 +147,7 @@ class ChatViewModel(
             todos = extra.todos,
             pendingAttachments = extra.pendingAttachments,
             attachError = extra.attachError,
+            chatTextScale = chatTextScale,
         )
     }.stateIn(
         viewModelScope,
@@ -141,6 +164,7 @@ class ChatViewModel(
         todos: List<TodoItem>,
         pendingAttachments: List<Attachment>,
         attachError: String?,
+        chatTextScale: Float,
     ): ChatUiState {
         val own = runnerState.sessionId == sessionId
         val resultByCall = messages
@@ -222,7 +246,26 @@ class ChatViewModel(
             pendingAttachments = pendingAttachments,
             notice = if (own) runnerState.notice else null,
             error = (if (own) runnerState.error else null) ?: attachError,
+            chatTextScale = chatTextScale,
         )
+    }
+
+    fun setChatTextScale(scale: Float) {
+        val safe = sanitizeChatTextScale(scale)
+        chatScaleDraft.value = safe
+        chatScaleSaveJob?.cancel()
+        chatScaleSaveJob = viewModelScope.launch {
+            delay(250)
+            settingsStore.update { it.copy(chatTextScale = safe) }
+            savedChatScale = safe
+            if (chatScaleDraft.value == safe) chatScaleDraft.value = null
+        }
+    }
+
+    fun zoomChatText(zoomChange: Float) {
+        if (zoomChange.isNaN() || zoomChange <= 0f || zoomChange == 1f) return
+        val current = chatScaleDraft.value ?: savedChatScale
+        setChatTextScale(current * zoomChange)
     }
 
     fun attach(uri: Uri) {

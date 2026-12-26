@@ -153,6 +153,9 @@
     <string name="settings_max_auto_risk">Максимальный авториск в AUTO</string>
     <string name="settings_high_risk_note">Администрирование Termux, установка пакетов и самосборка всегда требуют подтверждения.</string>
     <string name="settings_max_steps">Предел шагов (1–200)</string>
+    <string name="settings_chat_text_scale">Размер текста в чате</string>
+    <string name="settings_chat_text_scale_hint">Меняет размер текста сообщений в чате. Там же можно приближать и отдалять текст двумя пальцами (pinch-to-zoom).</string>
+    <string name="settings_chat_text_scale_reset">Сбросить (100%)</string>
     <string name="settings_file_access">Доступ к файлам</string>
     <string name="settings_notifications">Уведомления</string>
     <string name="settings_battery">Оптимизация батареи</string>

@@ -8,7 +8,9 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.pocketcode.app.data.ProviderRepository
+import dev.pocketcode.app.data.settings.CHAT_TEXT_SCALE_DEFAULT
 import dev.pocketcode.app.data.settings.SettingsStore
+import dev.pocketcode.app.data.settings.sanitizeChatTextScale
 import dev.pocketcode.app.data.updates.ApkInstaller
 import dev.pocketcode.app.data.updates.SharedUpdates
 import dev.pocketcode.app.service.TermuxBridge
@@ -18,6 +20,8 @@ import dev.pocketcode.core.model.ProviderConfig
 import dev.pocketcode.core.tools.ToolRisk
 import java.io.File
 import java.util.UUID
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -39,6 +43,7 @@ data class SettingsUiState(
     val termuxStatus: String? = null,
     val repoPath: String = "",
     val repoStatus: String? = null,
+    val chatTextScale: Float = CHAT_TEXT_SCALE_DEFAULT,
 )
 
 private data class SystemStatus(
@@ -57,15 +62,23 @@ class SettingsViewModel(
     private val systemStatus = MutableStateFlow(readSystemStatus())
     private val termuxStatus = MutableStateFlow<String?>(null)
     private val repoStatus = MutableStateFlow<String?>(null)
+    private val chatScaleDraft = MutableStateFlow<Float?>(null)
+    private var chatScaleSaveJob: Job? = null
     private val appVersion: String = readVersion()
+
+    private val chatScaleFlow = combine(settingsStore.settings, chatScaleDraft) { settings, draft ->
+        sanitizeChatTextScale(draft ?: settings.chatTextScale)
+    }
 
     val uiState: StateFlow<SettingsUiState> = combine(
         settingsStore.settings,
         providerRepository.observeAll(),
-        systemStatus,
-        termuxStatus,
-        repoStatus,
-    ) { settings, providers, system, termuxState, repoState ->
+        combine(systemStatus, termuxStatus, repoStatus) { system, termuxState, repoState ->
+            Triple(system, termuxState, repoState)
+        },
+        chatScaleFlow,
+    ) { settings, providers, status, chatTextScale ->
+        val (system, termuxState, repoState) = status
         SettingsUiState(
             providers = providers,
             activeProviderId = settings.activeProviderId,
@@ -80,6 +93,7 @@ class SettingsViewModel(
             termuxStatus = termuxState,
             repoPath = settings.repoPath,
             repoStatus = repoState,
+            chatTextScale = chatTextScale,
         )
     }.stateIn(
         viewModelScope,
@@ -173,6 +187,17 @@ class SettingsViewModel(
                 result.exitCode == 0 -> "Пакеты Termux установлены: git, python, nodejs, ffmpeg, librsvg, imagemagick"
                 else -> "Ошибка установки пакетов: exit ${result.exitCode}, ${result.stderr.take(200)}"
             }
+        }
+    }
+
+    fun setChatTextScale(scale: Float) {
+        val safe = sanitizeChatTextScale(scale)
+        chatScaleDraft.value = safe
+        chatScaleSaveJob?.cancel()
+        chatScaleSaveJob = viewModelScope.launch {
+            delay(200)
+            settingsStore.update { it.copy(chatTextScale = safe) }
+            if (chatScaleDraft.value == safe) chatScaleDraft.value = null
         }
     }
 

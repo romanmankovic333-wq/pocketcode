@@ -282,6 +282,7 @@ fun AppNav(container: AppContainer) {
                         container.chatRepository,
                         container.agentRunner,
                         container.attachmentStore,
+                        container.settingsStore,
                     )
                 },
             )

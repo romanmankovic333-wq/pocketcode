@@ -6,6 +6,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,6 +40,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -48,11 +52,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.pocketcode.app.R
@@ -70,6 +78,7 @@ fun ChatScreen(
     val onAction = viewModel::onAction
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
 
     var draft by rememberSaveable { mutableStateOf("") }
     var notificationAsked by rememberSaveable { mutableStateOf(false) }
@@ -200,25 +209,50 @@ fun ChatScreen(
                 }
             }
 
-            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    items(uiState.items, key = { it.key }) { item ->
-                        when (item) {
-                            is ChatItem.Message -> ChatMessageItem(item.message)
-                            is ChatItem.ToolRunItem -> ToolRunItemRow(item)
+            val chatScale = uiState.chatTextScale
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .pointerInput(Unit) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                if (event.changes.count { it.pressed } >= 2) {
+                                    val zoom = event.calculateZoom()
+                                    if (zoom != 1f) {
+                                        viewModel.zoomChatText(zoom)
+                                        event.changes.forEach { if (it.pressed) it.consume() }
+                                    }
+                                }
+                                if (event.changes.none { it.pressed }) break
+                            }
                         }
-                    }
-                    if (showLive) {
-                        item(key = "live") {
-                            AssistantContent(
-                                content = uiState.liveText,
-                                reasoning = uiState.liveReasoning.ifEmpty { null },
-                            )
+                    },
+            ) {
+                CompositionLocalProvider(
+                    LocalDensity provides Density(density.density, density.fontScale * chatScale),
+                ) {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(uiState.items, key = { it.key }) { item ->
+                            when (item) {
+                                is ChatItem.Message -> ChatMessageItem(item.message)
+                                is ChatItem.ToolRunItem -> ToolRunItemRow(item)
+                            }
+                        }
+                        if (showLive) {
+                            item(key = "live") {
+                                AssistantContent(
+                                    content = uiState.liveText,
+                                    reasoning = uiState.liveReasoning.ifEmpty { null },
+                                )
+                            }
                         }
                     }
                 }

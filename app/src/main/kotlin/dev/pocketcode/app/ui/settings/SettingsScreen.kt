@@ -30,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -52,6 +53,10 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.pocketcode.app.R
+import dev.pocketcode.app.data.settings.CHAT_TEXT_SCALE_DEFAULT
+import dev.pocketcode.app.data.settings.CHAT_TEXT_SCALE_MAX
+import dev.pocketcode.app.data.settings.CHAT_TEXT_SCALE_MIN
+import dev.pocketcode.app.data.settings.formatChatTextScale
 import dev.pocketcode.app.ui.rememberRequestFileAccess
 import dev.pocketcode.core.model.ApprovalMode
 import dev.pocketcode.core.termux.TermuxProtocol
@@ -342,6 +347,45 @@ fun SettingsScreen(
                             onClick = { viewModel.setMaxSteps(uiState.maxSteps + 1) },
                             modifier = Modifier.heightIn(min = 48.dp),
                         ) { Text("+") }
+                    }
+                }
+            }
+
+            item { HorizontalDivider() }
+
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = stringResource(R.string.settings_chat_text_scale),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_chat_text_scale_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Slider(
+                            value = uiState.chatTextScale,
+                            onValueChange = viewModel::setChatTextScale,
+                            valueRange = CHAT_TEXT_SCALE_MIN..CHAT_TEXT_SCALE_MAX,
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = formatChatTextScale(uiState.chatTextScale),
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.width(56.dp),
+                        )
+                    }
+                    TextButton(
+                        onClick = { viewModel.setChatTextScale(CHAT_TEXT_SCALE_DEFAULT) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text(stringResource(R.string.settings_chat_text_scale_reset))
                     }
                 }
             }

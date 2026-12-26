@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -20,7 +21,8 @@ data class AppSettings(
     val lastWorkspace: String = "/storage/emulated/0/PocketCode",
     val maxAutoRisk: ToolRisk = ToolRisk.WRITE,
     val termuxEnabled: Boolean = false,
-    val repoPath: String = "",
+    val repoPath: String = DEFAULT_REPO_PATH,
+    val chatTextScale: Float = CHAT_TEXT_SCALE_DEFAULT,
 )
 
 private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
@@ -36,6 +38,7 @@ class SettingsStore(context: Context) {
         val maxAutoRisk = stringPreferencesKey("max_auto_risk")
         val termuxEnabled = booleanPreferencesKey("termux_enabled")
         val repoPath = stringPreferencesKey("repo_path")
+        val chatTextScale = floatPreferencesKey("chat_text_scale")
     }
 
     val settings: Flow<AppSettings> = appContext.settingsDataStore.data.map { prefs -> read(prefs) }
@@ -50,7 +53,8 @@ class SettingsStore(context: Context) {
             prefs[Keys.lastWorkspace] = updated.lastWorkspace
             prefs[Keys.maxAutoRisk] = sanitizeAutoRisk(updated.maxAutoRisk).name
             prefs[Keys.termuxEnabled] = updated.termuxEnabled
-            prefs[Keys.repoPath] = updated.repoPath.trim()
+            prefs[Keys.repoPath] = resolveRepoPath(updated.repoPath)
+            prefs[Keys.chatTextScale] = sanitizeChatTextScale(updated.chatTextScale)
         }
     }
 
@@ -73,7 +77,8 @@ class SettingsStore(context: Context) {
             lastWorkspace = prefs[Keys.lastWorkspace]?.takeIf { it.isNotBlank() } ?: defaults.lastWorkspace,
             maxAutoRisk = autoRisk,
             termuxEnabled = prefs[Keys.termuxEnabled] ?: defaults.termuxEnabled,
-            repoPath = prefs[Keys.repoPath] ?: defaults.repoPath,
+            repoPath = resolveRepoPath(prefs[Keys.repoPath]),
+            chatTextScale = sanitizeChatTextScale(prefs[Keys.chatTextScale] ?: defaults.chatTextScale),
         )
     }
 }
