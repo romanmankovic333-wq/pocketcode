@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="dev_icon_background">#FFEBEE</color>
+    <color name="ic_launcher_background">#0B1524</color>
+    <color name="dev_icon_background">#3A1016</color>
 </resources>

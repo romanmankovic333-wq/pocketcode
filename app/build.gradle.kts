@@ -13,8 +13,8 @@ android {
         applicationId = "dev.pocketcode.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 12
-        versionName = "0.4.3"
+        versionCode = 13
+        versionName = "0.4.4"
         manifestPlaceholders["appLabel"] = "PocketCode"
         manifestPlaceholders["appIcon"] = "@mipmap/ic_launcher"
     }
